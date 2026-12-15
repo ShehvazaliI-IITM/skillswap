@@ -3,6 +3,7 @@ import {
   Bookmark,
   Clock,
   Filter,
+  Scale,
   Search,
   Sparkles,
   Star,
@@ -48,6 +49,20 @@ export function MarketplaceView({
   const [levelFilter, setLevelFilter] = useState<'All' | SkillLevel>('All');
   const [sortBy, setSortBy] = useState<SortOption>('rating-desc');
   const [savedOnly, setSavedOnly] = useState(false);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [showCompareModal, setShowCompareModal] = useState(false);
+
+  const toggleCompare = (offerId: string) => {
+    setCompareIds((prev) =>
+      prev.includes(offerId)
+        ? prev.filter((id) => id !== offerId)
+        : prev.length >= 3
+        ? [...prev.slice(1), offerId]
+        : [...prev, offerId]
+    );
+  };
+
+  const comparedOffers = state.offers.filter((o) => compareIds.includes(o.id));
 
   const bookmarkedIds = useMemo(
     () => new Set(state.bookmarks[state.activeMemberId] ?? []),
@@ -395,20 +410,48 @@ export function MarketplaceView({
                         )}
                       </div>
 
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        style={{ width: 30, height: 30, flexShrink: 0 }}
-                        onClick={() => onToggleBookmark(offer.id)}
-                        aria-label={isSaved ? 'Remove saved offer' : 'Save offer'}
-                        title={isSaved ? 'Saved' : 'Save offer'}
-                      >
-                        <Bookmark
-                          size={14}
-                          fill={isSaved ? 'var(--gold)' : 'none'}
-                          color={isSaved ? 'var(--gold)' : 'currentColor'}
-                        />
-                      </button>
+                      <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          className={`icon-btn`}
+                          style={{
+                            width: 30,
+                            height: 30,
+                            borderColor: compareIds.includes(offer.id)
+                              ? 'var(--primary)'
+                              : undefined,
+                            background: compareIds.includes(offer.id)
+                              ? 'var(--primary-soft)'
+                              : undefined,
+                          }}
+                          onClick={() => toggleCompare(offer.id)}
+                          aria-label="Compare offer"
+                          title="Add to Compare (max 3)"
+                        >
+                          <Scale
+                            size={13}
+                            color={
+                              compareIds.includes(offer.id)
+                                ? 'var(--primary-text)'
+                                : 'currentColor'
+                            }
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          style={{ width: 30, height: 30 }}
+                          onClick={() => onToggleBookmark(offer.id)}
+                          aria-label={isSaved ? 'Remove saved offer' : 'Save offer'}
+                          title={isSaved ? 'Saved' : 'Save offer'}
+                        >
+                          <Bookmark
+                            size={14}
+                            fill={isSaved ? 'var(--gold)' : 'none'}
+                            color={isSaved ? 'var(--gold)' : 'currentColor'}
+                          />
+                        </button>
+                      </div>
                     </div>
 
                     <h3 className="offer-title">
@@ -568,6 +611,162 @@ export function MarketplaceView({
           </div>
         )}
       </div>
+
+      {comparedOffers.length > 0 && (
+        <div className="compare-tray" role="region" aria-label="Offer Comparison Tray">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <Scale size={16} color="var(--primary-text)" />
+            <strong style={{ fontSize: '0.86rem' }}>
+              Comparing {comparedOffers.length}/3:
+            </strong>
+            {comparedOffers.map((o) => (
+              <span key={o.id} className="badge badge-primary">
+                {o.id} · {o.title.slice(0, 18)}
+                {o.title.length > 18 ? '…' : ''}
+              </span>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setCompareIds([])}
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={comparedOffers.length < 2}
+              onClick={() => setShowCompareModal(true)}
+            >
+              Compare Side-by-Side
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showCompareModal && comparedOffers.length >= 2 && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Compare Skill Offers"
+          onClick={() => setShowCompareModal(false)}
+        >
+          <div
+            className="modal"
+            style={{ maxWidth: 740 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div>
+                <h2 className="section-title">Side-by-Side Offer Comparison</h2>
+                <p className="section-subtitle">
+                  Compare credit cost, duration, rating, and open slots
+                </p>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setShowCompareModal(false)}
+                aria-label="Close comparison"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Attribute</th>
+                    {comparedOffers.map((o) => (
+                      <th key={o.id}>{o.id}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      <strong>Skill</strong>
+                    </td>
+                    {comparedOffers.map((o) => (
+                      <td key={o.id} style={{ fontWeight: 700 }}>
+                        {o.title}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td>
+                      <strong>Mentor</strong>
+                    </td>
+                    {comparedOffers.map((o) => (
+                      <td key={o.id}>{getMemberById(state, o.mentorId)?.name}</td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td>
+                      <strong>Category / Level</strong>
+                    </td>
+                    {comparedOffers.map((o) => (
+                      <td key={o.id}>
+                        {o.category} · {o.level}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td>
+                      <strong>Credit Cost</strong>
+                    </td>
+                    {comparedOffers.map((o) => (
+                      <td key={o.id} className="mono" style={{ fontWeight: 700 }}>
+                        {o.creditCost} CR
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td>
+                      <strong>Duration</strong>
+                    </td>
+                    {comparedOffers.map((o) => (
+                      <td key={o.id}>{o.durationMinutes} min</td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td>
+                      <strong>Rating</strong>
+                    </td>
+                    {comparedOffers.map((o) => {
+                      const st = getOfferStats(state, o.id, now);
+                      return (
+                        <td key={o.id}>
+                          {st.averageRating !== null
+                            ? `${st.averageRating.toFixed(1)}★ (${st.ratingCount})`
+                            : 'No ratings'}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                  <tr>
+                    <td>
+                      <strong>Open Slots</strong>
+                    </td>
+                    {comparedOffers.map((o) => {
+                      const st = getOfferStats(state, o.id, now);
+                      return (
+                        <td key={o.id}>
+                          {st.isFullyBooked ? 'Fully Booked' : `${st.openSlotsCount} open`}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

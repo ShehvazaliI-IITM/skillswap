@@ -1,4 +1,5 @@
-import { CheckCircle2, ShieldCheck, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { CheckCircle2, Download, ShieldCheck, Upload, X } from 'lucide-react';
 import { APP_CONFIG } from '../config';
 import {
   getActiveBookingsCount,
@@ -9,10 +10,17 @@ import type { AppState } from '../types';
 
 interface SystemAuditModalProps {
   state: AppState;
+  onImportState: (next: AppState) => void;
   onClose: () => void;
 }
 
-export function SystemAuditModal({ state, onClose }: SystemAuditModalProps) {
+export function SystemAuditModal({
+  state,
+  onImportState,
+  onClose,
+}: SystemAuditModalProps) {
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
   const invariants = runSystemInvariants(state);
   const passedInvariants = invariants.filter((i) => i.passed).length;
 
@@ -37,6 +45,42 @@ export function SystemAuditModal({ state, onClose }: SystemAuditModalProps) {
     memberChecks.every((c) => c.reconciled) &&
     passedInvariants === invariants.length;
 
+  const handleExportJson = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `skillswap-snapshot-${APP_CONFIG.rollNumber}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setImportError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as AppState;
+      if (
+        !parsed ||
+        !Array.isArray(parsed.members) ||
+        !Array.isArray(parsed.offers) ||
+        !Array.isArray(parsed.bookings) ||
+        !Array.isArray(parsed.ledger)
+      ) {
+        setImportError('Invalid SkillSwap JSON snapshot file.');
+        return;
+      }
+      onImportState(parsed);
+      onClose();
+    } catch {
+      setImportError('Could not parse JSON file.');
+    }
+  };
+
   return (
     <div
       className="modal-backdrop"
@@ -44,7 +88,7 @@ export function SystemAuditModal({ state, onClose }: SystemAuditModalProps) {
       aria-modal="true"
       aria-labelledby="audit-modal-title"
     >
-      <div className="modal" style={{ maxWidth: 660 }}>
+      <div className="modal" style={{ maxWidth: 680 }}>
         <div className="modal-header">
           <div>
             <div className="badges-row" style={{ marginBottom: 6 }}>
@@ -59,8 +103,8 @@ export function SystemAuditModal({ state, onClose }: SystemAuditModalProps) {
               Live Ledger &amp; Invariant Audit
             </h2>
             <p className="section-subtitle">
-              Real-time verification of SkillSwap accounting &amp; constraint
-              invariants
+              Real-time verification of SkillSwap accounting, constraints &amp;
+              JSON snapshots
             </p>
           </div>
           <button
@@ -73,7 +117,12 @@ export function SystemAuditModal({ state, onClose }: SystemAuditModalProps) {
           </button>
         </div>
 
-        {/* Live Invariant Assertions */}
+        {importError && (
+          <div className="alert alert-error" role="alert">
+            <div className="alert-body">{importError}</div>
+          </div>
+        )}
+
         <div
           style={{
             display: 'grid',
@@ -114,7 +163,7 @@ export function SystemAuditModal({ state, onClose }: SystemAuditModalProps) {
           ))}
         </div>
 
-        <div className="table-wrap">
+        <div className="table-wrap" style={{ marginBottom: 16 }}>
           <table>
             <thead>
               <tr>
@@ -149,6 +198,45 @@ export function SystemAuditModal({ state, onClose }: SystemAuditModalProps) {
               ))}
             </tbody>
           </table>
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 10,
+            paddingTop: 12,
+            borderTop: '1px solid var(--border)',
+          }}
+        >
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+            Backup or restore full platform state as JSON
+          </span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json"
+              style={{ display: 'none' }}
+              onChange={handleImportFile}
+            />
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => fileRef.current?.click()}
+            >
+              <Upload size={14} /> Import JSON
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={handleExportJson}
+            >
+              <Download size={14} /> Export JSON
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -5,6 +5,7 @@ import type { AppState, ThemeId } from '../types';
 const SOUND_KEY = 'skillswap_sound_enabled_v1';
 const VALID_THEMES: ThemeId[] = [
   'cyber-lime',
+  'aurora-prism',
   'solaris-amber',
   'nordic-cobalt',
   'editorial-paper',

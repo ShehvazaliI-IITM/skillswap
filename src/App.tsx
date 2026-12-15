@@ -35,6 +35,7 @@ import { NewMemberModal } from './components/NewMemberModal';
 import { OfferDetailModal } from './components/OfferDetailModal';
 import { RequestsView } from './components/RequestsView';
 import { SessionRoomView } from './components/SessionRoomView';
+import { SkillSwapAssistant } from './components/SkillSwapAssistant';
 import { SystemAuditModal } from './components/SystemAuditModal';
 import { WalletView } from './components/WalletView';
 import { APP_CONFIG } from './config';
@@ -90,6 +91,7 @@ const THEME_OPTIONS: {
   colors: [string, string];
 }[] = [
   { id: 'cyber-lime', name: 'Cyber Lime (Dark)', colors: ['#08090c', '#ccff00'] },
+  { id: 'aurora-prism', name: 'Aurora Prism (Teal)', colors: ['#060911', '#00f5d4'] },
   { id: 'solaris-amber', name: 'Solaris Amber (Dark)', colors: ['#0c0a09', '#ff6b2c'] },
   { id: 'nordic-cobalt', name: 'Nordic Cobalt (Dark)', colors: ['#050914', '#22d3ee'] },
   { id: 'editorial-paper', name: 'Editorial Paper (Light)', colors: ['#f3efe6', '#dc4726'] },
@@ -1330,8 +1332,26 @@ export function App() {
       )}
 
       {showAudit && (
-        <SystemAuditModal state={state} onClose={() => setShowAudit(false)} />
+        <SystemAuditModal
+          state={state}
+          onImportState={(nextState) => {
+            setState(nextState);
+            setBanner({
+              kind: 'success',
+              text: 'Platform state imported from JSON snapshot.',
+            });
+          }}
+          onClose={() => setShowAudit(false)}
+        />
       )}
+
+      <SkillSwapAssistant
+        state={state}
+        now={now}
+        onNavigate={navigate}
+        onSelectOfferToBook={(offer) => setSelectedOfferId(offer.id)}
+        onOpenAudit={() => setShowAudit(true)}
+      />
 
       {showCmd && (
         <CommandPalette

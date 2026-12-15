@@ -39,6 +39,7 @@ interface PaletteCommand {
 
 const THEME_LABELS: { id: ThemeId; label: string }[] = [
   { id: 'cyber-lime', label: 'Cyber Lime (Signature Dark)' },
+  { id: 'aurora-prism', label: 'Aurora Prism (Teal & Violet)' },
   { id: 'solaris-amber', label: 'Solaris Amber (Carbon Dark)' },
   { id: 'nordic-cobalt', label: 'Nordic Cobalt (Deep Ink)' },
   { id: 'editorial-paper', label: 'Editorial Paper (Warm Light)' },

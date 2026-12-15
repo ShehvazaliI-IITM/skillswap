@@ -1,5 +1,6 @@
 export type ThemeId =
   | 'cyber-lime'
+  | 'aurora-prism'
   | 'solaris-amber'
   | 'nordic-cobalt'
   | 'editorial-paper';
