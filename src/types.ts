@@ -79,14 +79,55 @@ export interface LedgerEntry {
   description: string;
 }
 
+export interface SessionMessage {
+  id: string;
+  bookingId: string;
+  senderId: string;
+  text: string;
+  timestamp: number;
+}
+
+export interface AppNotification {
+  id: string;
+  recipientId: string;
+  title: string;
+  body: string;
+  timestamp: number;
+  read: boolean;
+  targetRoute: string;
+}
+
+export interface SkillRequest {
+  id: string;
+  requesterId: string;
+  title: string;
+  details: string;
+  category: Category;
+  level: SkillLevel;
+  durationMinutes: SessionDuration;
+  maxCredits: number;
+  status: 'Open' | 'Fulfilled';
+  fulfilledOfferId?: string;
+  fulfilledByMentorId?: string;
+  createdAt: number;
+}
+
 export interface AppState {
   members: Member[];
   offers: SkillOffer[];
   bookings: Booking[];
   ledger: LedgerEntry[];
+  sessionMessages: SessionMessage[];
+  sessionNotes: Record<string, string>;
+  notifications: AppNotification[];
+  skillRequests: SkillRequest[];
+  bookmarks: Record<string, string[]>;
   nextBookingSeq: number;
   nextOfferSeq: number;
   nextLedgerSeq: number;
+  nextRequestSeq: number;
+  nextMessageSeq: number;
+  nextNotificationSeq: number;
   activeMemberId: string;
 }
 

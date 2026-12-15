@@ -1,14 +1,17 @@
 import { APP_CONFIG } from '../config';
 import type {
   ActionResult,
+  AppNotification,
   AppState,
   Booking,
   Category,
   LedgerEntry,
   Member,
   SessionDuration,
+  SessionMessage,
   SkillLevel,
   SkillOffer,
+  SkillRequest,
   TimeSlot,
 } from '../types';
 
@@ -26,6 +29,21 @@ export const SKILL_LEVELS: SkillLevel[] = ['Beginner', 'Intermediate', 'Advanced
 export const SESSION_DURATIONS: SessionDuration[] = [30, 60];
 
 const TWO_HOURS_MS = APP_CONFIG.cancellationFullRefundHours * 60 * 60 * 1000;
+
+function appendNotification(
+  state: AppState,
+  input: Omit<AppNotification, 'id' | 'read'>
+): { notifications: AppNotification[]; nextNotificationSeq: number } {
+  const notif: AppNotification = {
+    ...input,
+    id: `NOTIF-${state.nextNotificationSeq}`,
+    read: false,
+  };
+  return {
+    notifications: [notif, ...state.notifications],
+    nextNotificationSeq: state.nextNotificationSeq + 1,
+  };
+}
 
 export function getMemberById(state: AppState, memberId: string): Member | undefined {
   return state.members.find((m) => m.id === memberId);
@@ -68,7 +86,6 @@ export function getMemberLedgerWithBalance(
     };
   });
 
-  // Return newest-first for UI display
   return withRunning.reverse();
 }
 
@@ -111,6 +128,12 @@ export function getOfferStats(
     averageRating,
     ratingCount,
   };
+}
+
+export function getOfferReviews(state: AppState, offerId: string) {
+  return state.bookings
+    .filter((b) => b.offerId === offerId && typeof b.rating === 'number')
+    .sort((a, b) => (b.ratedAt ?? 0) - (a.ratedAt ?? 0));
 }
 
 export function hasTimeOverlap(
@@ -198,7 +221,7 @@ export function bookSession(
     };
   }
 
-  // 5. Overlapping session check (learner's active booked sessions or mentoring sessions)
+  // 5. Overlapping session check
   const conflictingBooking = state.bookings.find(
     (b) =>
       b.status === 'Booked' &&
@@ -259,11 +282,20 @@ export function bookSession(
       : o
   );
 
+  const notifUpdate = appendNotification(state, {
+    recipientId: offer.mentorId,
+    title: 'New Session Booked',
+    body: `${learner.name} booked "${offer.title}" (${bookingId}).`,
+    timestamp: now,
+    targetRoute: 'mentor',
+  });
+
   const nextState: AppState = {
     ...state,
     offers: nextOffers,
     bookings: [newBooking, ...state.bookings],
     ledger: [...state.ledger, newLedgerEntry],
+    ...notifUpdate,
     nextBookingSeq: state.nextBookingSeq + 1,
     nextLedgerSeq: state.nextLedgerSeq + 1,
   };
@@ -309,6 +341,7 @@ export function cancelBooking(
 
   const { refundAmount, isFullRefund } = previewCancellationRefund(booking, now);
   const ledgerId = `LED-${state.nextLedgerSeq}`;
+  const learner = getMemberById(state, booking.learnerId);
 
   const nextOffers = state.offers.map((o) =>
     o.id === booking.offerId
@@ -346,11 +379,20 @@ export function cancelBooking(
       : `50% refund (< ${APP_CONFIG.cancellationFullRefundHours}h before start, rounded down)`,
   };
 
+  const notifUpdate = appendNotification(state, {
+    recipientId: booking.mentorId,
+    title: 'Booking Cancelled',
+    body: `${learner?.name ?? 'Learner'} cancelled ${booking.id} ("${booking.skillTitle}"). Slot reopened.`,
+    timestamp: now,
+    targetRoute: 'mentor',
+  });
+
   const nextState: AppState = {
     ...state,
     offers: nextOffers,
     bookings: nextBookings,
     ledger: [...state.ledger, refundEntry],
+    ...notifUpdate,
     nextLedgerSeq: state.nextLedgerSeq + 1,
   };
 
@@ -404,6 +446,7 @@ export function completeBooking(
   }
 
   const learner = getMemberById(state, booking.learnerId);
+  const mentor = getMemberById(state, booking.mentorId);
   const ledgerId = `LED-${state.nextLedgerSeq}`;
 
   const nextBookings = state.bookings.map((b) =>
@@ -428,10 +471,19 @@ export function completeBooking(
     description: `Earned from teaching ${learner?.name ?? 'Learner'}`,
   };
 
+  const notifUpdate = appendNotification(state, {
+    recipientId: booking.learnerId,
+    title: 'Session Completed — Leave a Review',
+    body: `${mentor?.name ?? 'Your mentor'} marked "${booking.skillTitle}" (${booking.id}) Completed. Rate 1–5 stars!`,
+    timestamp: now,
+    targetRoute: 'sessions',
+  });
+
   const nextState: AppState = {
     ...state,
     bookings: nextBookings,
     ledger: [...state.ledger, earningEntry],
+    ...notifUpdate,
     nextLedgerSeq: state.nextLedgerSeq + 1,
   };
 
@@ -480,6 +532,8 @@ export function rateBooking(
     };
   }
 
+  const learner = getMemberById(state, booking.learnerId);
+
   const nextBookings = state.bookings.map((b) =>
     b.id === booking.id
       ? {
@@ -491,9 +545,18 @@ export function rateBooking(
       : b
   );
 
+  const notifUpdate = appendNotification(state, {
+    recipientId: booking.mentorId,
+    title: `New ${input.rating}★ Rating Received`,
+    body: `${learner?.name ?? 'Learner'} rated "${booking.skillTitle}" ${input.rating}/5.`,
+    timestamp: now,
+    targetRoute: 'leaderboard',
+  });
+
   const nextState: AppState = {
     ...state,
     bookings: nextBookings,
+    ...notifUpdate,
   };
 
   return {
@@ -571,7 +634,7 @@ export function createOffer(
   }
 
   const durationMs = input.durationMinutes * 60 * 1000;
-  const maxAllowedFutureMs = now + 7 * 24 * 60 * 60 * 1000 + 60 * 60 * 1000; // next 7 days (+1h grace)
+  const maxAllowedFutureMs = now + 7 * 24 * 60 * 60 * 1000 + 60 * 60 * 1000;
   const sortedStarts = [...input.slotStartTimes].sort((a, b) => a - b);
 
   for (let i = 0; i < sortedStarts.length; i += 1) {
@@ -635,10 +698,304 @@ export function createOffer(
   };
 }
 
-/**
- * Recommends offers based on categories the member has booked before,
- * excluding their own offers and fully booked offers.
- */
+export function createMember(
+  state: AppState,
+  input: { name: string; major: string; bio?: string; avatarColor?: string }
+): ActionResult<{ member: Member }> {
+  const name = input.name.trim();
+  const major = input.major.trim();
+  if (name.length < 2) {
+    return { ok: false, error: 'Member name must be at least 2 characters.' };
+  }
+  if (major.length < 2) {
+    return { ok: false, error: 'Please enter a major or field of study.' };
+  }
+  const duplicate = state.members.some(
+    (m) => m.name.toLowerCase() === name.toLowerCase()
+  );
+  if (duplicate) {
+    return { ok: false, error: `A member named "${name}" already exists.` };
+  }
+
+  const parts = name.split(/\s+/).filter(Boolean);
+  const avatarInitials =
+    parts.length >= 2
+      ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+      : name.slice(0, 2).toUpperCase();
+
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+  const id = `mem-${slug}-${state.members.length + 1}`;
+
+  const member: Member = {
+    id,
+    name,
+    major,
+    bio:
+      input.bio?.trim() ||
+      'New SkillSwap member excited to learn and share peer knowledge.',
+    avatarInitials,
+    avatarColor: input.avatarColor || '#0D9488',
+    startingCredits: APP_CONFIG.startingCredits,
+  };
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      members: [...state.members, member],
+      activeMemberId: member.id,
+    },
+    member,
+    message: `Welcome, ${member.name}! Account created with ${APP_CONFIG.startingCredits} starting credits.`,
+  };
+}
+
+export function toggleBookmark(
+  state: AppState,
+  input: { memberId: string; offerId: string }
+): AppState {
+  const current = state.bookmarks[input.memberId] ?? [];
+  const exists = current.includes(input.offerId);
+  const nextList = exists
+    ? current.filter((id) => id !== input.offerId)
+    : [...current, input.offerId];
+
+  return {
+    ...state,
+    bookmarks: {
+      ...state.bookmarks,
+      [input.memberId]: nextList,
+    },
+  };
+}
+
+export function sendSessionMessage(
+  state: AppState,
+  input: { bookingId: string; senderId: string; text: string },
+  now: number = Date.now()
+): ActionResult<{ chatMessage: SessionMessage }> {
+  const booking = state.bookings.find((b) => b.id === input.bookingId);
+  if (!booking) {
+    return { ok: false, error: 'Session booking not found.' };
+  }
+  if (
+    input.senderId !== booking.learnerId &&
+    input.senderId !== booking.mentorId
+  ) {
+    return {
+      ok: false,
+      error: 'Only the learner or mentor in this session can send messages.',
+    };
+  }
+  const cleanText = input.text.trim();
+  if (!cleanText) {
+    return { ok: false, error: 'Please enter a message before sending.' };
+  }
+
+  const sender = getMemberById(state, input.senderId);
+  const recipientId =
+    input.senderId === booking.learnerId ? booking.mentorId : booking.learnerId;
+
+  const chatMessage: SessionMessage = {
+    id: `MSG-${state.nextMessageSeq}`,
+    bookingId: booking.id,
+    senderId: input.senderId,
+    text: cleanText,
+    timestamp: now,
+  };
+
+  const notifUpdate = appendNotification(state, {
+    recipientId,
+    title: `Message in ${booking.id}`,
+    body: `${sender?.name ?? 'Peer'}: ${cleanText.slice(0, 70)}`,
+    timestamp: now,
+    targetRoute: `session/${booking.id}`,
+  });
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      sessionMessages: [...state.sessionMessages, chatMessage],
+      ...notifUpdate,
+      nextMessageSeq: state.nextMessageSeq + 1,
+    },
+    chatMessage,
+    message: 'Message sent.',
+  };
+}
+
+export function updateSessionNotes(
+  state: AppState,
+  input: { bookingId: string; memberId: string; notes: string }
+): ActionResult {
+  const booking = state.bookings.find((b) => b.id === input.bookingId);
+  if (!booking) {
+    return { ok: false, error: 'Session booking not found.' };
+  }
+  if (
+    input.memberId !== booking.learnerId &&
+    input.memberId !== booking.mentorId
+  ) {
+    return {
+      ok: false,
+      error: 'Only session participants can edit session notes.',
+    };
+  }
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      sessionNotes: {
+        ...state.sessionNotes,
+        [booking.id]: input.notes,
+      },
+    },
+    message: 'Session notes saved.',
+  };
+}
+
+export function createSkillRequest(
+  state: AppState,
+  input: {
+    requesterId: string;
+    title: string;
+    details: string;
+    category: Category;
+    level: SkillLevel;
+    durationMinutes: SessionDuration;
+    maxCredits: number;
+  },
+  now: number = Date.now()
+): ActionResult<{ request: SkillRequest }> {
+  const requester = getMemberById(state, input.requesterId);
+  if (!requester) {
+    return { ok: false, error: 'Member account not found.' };
+  }
+  const title = input.title.trim();
+  const details = input.details.trim();
+  if (title.length < 3) {
+    return { ok: false, error: 'Request title must be at least 3 characters.' };
+  }
+  if (!details) {
+    return { ok: false, error: 'Please describe what you want to learn.' };
+  }
+  if (
+    !Number.isInteger(input.maxCredits) ||
+    input.maxCredits < APP_CONFIG.minCreditCost ||
+    input.maxCredits > APP_CONFIG.maxCreditCost
+  ) {
+    return { ok: false, error: 'Credit budget must be between 1 and 5.' };
+  }
+
+  const request: SkillRequest = {
+    id: `REQ-${state.nextRequestSeq}`,
+    requesterId: input.requesterId,
+    title,
+    details,
+    category: input.category,
+    level: input.level,
+    durationMinutes: input.durationMinutes,
+    maxCredits: input.maxCredits,
+    status: 'Open',
+    createdAt: now,
+  };
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      skillRequests: [request, ...state.skillRequests],
+      nextRequestSeq: state.nextRequestSeq + 1,
+    },
+    request,
+    message: `Skill request "${title}" posted to the Request Board!`,
+  };
+}
+
+export function fulfillSkillRequest(
+  state: AppState,
+  input: { requestId: string; mentorId: string; slotStartTimes: number[] },
+  now: number = Date.now()
+): ActionResult<{ offer: SkillOffer }> {
+  const req = state.skillRequests.find((r) => r.id === input.requestId);
+  if (!req) {
+    return { ok: false, error: 'Skill request not found.' };
+  }
+  if (req.status === 'Fulfilled') {
+    return { ok: false, error: 'This skill request has already been fulfilled.' };
+  }
+  if (req.requesterId === input.mentorId) {
+    return {
+      ok: false,
+      error: 'Blocked: You cannot fulfill your own learning request.',
+    };
+  }
+
+  const offerRes = createOffer(
+    state,
+    {
+      mentorId: input.mentorId,
+      title: req.title,
+      description: req.details,
+      category: req.category,
+      level: req.level,
+      durationMinutes: req.durationMinutes,
+      creditCost: req.maxCredits,
+      slotStartTimes: input.slotStartTimes,
+    },
+    now
+  );
+
+  if (!offerRes.ok) {
+    return offerRes;
+  }
+
+  const mentor = getMemberById(state, input.mentorId);
+  const notifUpdate = appendNotification(offerRes.state, {
+    recipientId: req.requesterId,
+    title: 'Your Skill Request Was Fulfilled!',
+    body: `${mentor?.name ?? 'A mentor'} published "${req.title}" with open slots in Marketplace.`,
+    timestamp: now,
+    targetRoute: 'marketplace',
+  });
+
+  const nextRequests = offerRes.state.skillRequests.map((r) =>
+    r.id === req.id
+      ? {
+          ...r,
+          status: 'Fulfilled' as const,
+          fulfilledOfferId: offerRes.offer.id,
+          fulfilledByMentorId: input.mentorId,
+        }
+      : r
+  );
+
+  return {
+    ok: true,
+    state: {
+      ...offerRes.state,
+      skillRequests: nextRequests,
+      ...notifUpdate,
+    },
+    offer: offerRes.offer,
+    message: `Request fulfilled! Published "${req.title}" in Marketplace (${offerRes.offer.id}).`,
+  };
+}
+
+export function markNotificationsRead(state: AppState, memberId: string): AppState {
+  return {
+    ...state,
+    notifications: state.notifications.map((n) =>
+      n.recipientId === memberId ? { ...n, read: true } : n
+    ),
+  };
+}
+
 export function getRecommendedOffers(
   state: AppState,
   memberId: string,

@@ -2,6 +2,8 @@ import { APP_CONFIG } from '../config';
 import { createSeedState } from '../data/seedData';
 import type { AppState } from '../types';
 
+const SOUND_KEY = 'skillswap_sound_enabled_v1';
+
 export function loadAppState(): AppState {
   try {
     const raw = window.localStorage.getItem(APP_CONFIG.storageKey);
@@ -10,7 +12,7 @@ export function loadAppState(): AppState {
       saveAppState(fresh);
       return fresh;
     }
-    const parsed = JSON.parse(raw) as AppState;
+    const parsed = JSON.parse(raw) as Partial<AppState>;
     if (
       !parsed ||
       !Array.isArray(parsed.members) ||
@@ -22,7 +24,32 @@ export function loadAppState(): AppState {
       saveAppState(fresh);
       return fresh;
     }
-    return parsed;
+    const fallback = createSeedState();
+    return {
+      ...fallback,
+      ...parsed,
+      sessionMessages: Array.isArray(parsed.sessionMessages)
+        ? parsed.sessionMessages
+        : fallback.sessionMessages,
+      sessionNotes:
+        parsed.sessionNotes && typeof parsed.sessionNotes === 'object'
+          ? parsed.sessionNotes
+          : fallback.sessionNotes,
+      notifications: Array.isArray(parsed.notifications)
+        ? parsed.notifications
+        : fallback.notifications,
+      skillRequests: Array.isArray(parsed.skillRequests)
+        ? parsed.skillRequests
+        : fallback.skillRequests,
+      bookmarks:
+        parsed.bookmarks && typeof parsed.bookmarks === 'object'
+          ? parsed.bookmarks
+          : fallback.bookmarks,
+      nextRequestSeq: parsed.nextRequestSeq ?? fallback.nextRequestSeq,
+      nextMessageSeq: parsed.nextMessageSeq ?? fallback.nextMessageSeq,
+      nextNotificationSeq:
+        parsed.nextNotificationSeq ?? fallback.nextNotificationSeq,
+    };
   } catch {
     const fresh = createSeedState();
     saveAppState(fresh);
@@ -57,6 +84,24 @@ export function loadTheme(): 'light' | 'dark' {
 export function saveTheme(theme: 'light' | 'dark'): void {
   try {
     window.localStorage.setItem(APP_CONFIG.themeStorageKey, theme);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadSoundEnabled(): boolean {
+  try {
+    const saved = window.localStorage.getItem(SOUND_KEY);
+    if (saved === '0') return false;
+  } catch {
+    // ignore
+  }
+  return true;
+}
+
+export function saveSoundEnabled(enabled: boolean): void {
+  try {
+    window.localStorage.setItem(SOUND_KEY, enabled ? '1' : '0');
   } catch {
     // ignore
   }

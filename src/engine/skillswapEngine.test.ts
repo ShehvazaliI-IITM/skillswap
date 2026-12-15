@@ -4,11 +4,17 @@ import {
   bookSession,
   cancelBooking,
   completeBooking,
+  createMember,
   createOffer,
+  createSkillRequest,
+  fulfillSkillRequest,
   getActiveBookingsCount,
   getMemberBalance,
   getOfferStats,
   rateBooking,
+  sendSessionMessage,
+  toggleBookmark,
+  updateSessionNotes,
 } from './skillswapEngine';
 
 const MIN = 60 * 1000;
@@ -304,5 +310,93 @@ describe('SkillSwap core business engine', () => {
       now
     );
     expect(validOffer.ok).toBe(true);
+  });
+
+  it('supports creating new members with 10 credits, bookmarks, session room notes/chat, and fulfilling skill requests', () => {
+    const now = Date.UTC(2026, 11, 15, 10, 0, 0);
+    const state = createSeedState(now);
+
+    // Create new member
+    const memberRes = createMember(state, {
+      name: 'Riya Sharma',
+      major: 'AI & Robotics',
+    });
+    expect(memberRes.ok).toBe(true);
+    if (!memberRes.ok) return;
+    expect(getMemberBalance(memberRes.state, memberRes.member.id)).toBe(10);
+
+    // Bookmarks
+    const bookmarked = toggleBookmark(memberRes.state, {
+      memberId: memberRes.member.id,
+      offerId: 'OFF-1',
+    });
+    expect(bookmarked.bookmarks[memberRes.member.id]).toContain('OFF-1');
+
+    // Session room chat & notes (participant vs non-participant)
+    const chatRes = sendSessionMessage(
+      bookmarked,
+      { bookingId: 'SS-1001', senderId: 'mem-maya', text: 'Ready for guitar!' },
+      now
+    );
+    expect(chatRes.ok).toBe(true);
+    if (!chatRes.ok) return;
+    expect(
+      chatRes.state.notifications.some(
+        (n) => n.recipientId === 'mem-daniel' && n.title.includes('SS-1001')
+      )
+    ).toBe(true);
+
+    const notesRes = updateSessionNotes(chatRes.state, {
+      bookingId: 'SS-1001',
+      memberId: 'mem-daniel',
+      notes: 'Chord chart attached',
+    });
+    expect(notesRes.ok).toBe(true);
+    if (!notesRes.ok) return;
+    expect(notesRes.state.sessionNotes['SS-1001']).toBe('Chord chart attached');
+
+    // Skill requests: post and fulfill (blocking self-fulfillment)
+    const reqRes = createSkillRequest(
+      notesRes.state,
+      {
+        requesterId: memberRes.member.id,
+        title: 'GraphQL API Design',
+        details: 'Schemas and resolvers walkthrough',
+        category: 'Programming',
+        level: 'Intermediate',
+        durationMinutes: 60,
+        maxCredits: 3,
+      },
+      now
+    );
+    expect(reqRes.ok).toBe(true);
+    if (!reqRes.ok) return;
+
+    const selfFulfill = fulfillSkillRequest(
+      reqRes.state,
+      {
+        requestId: reqRes.request.id,
+        mentorId: memberRes.member.id,
+        slotStartTimes: [now + 5 * HOUR],
+      },
+      now
+    );
+    expect(selfFulfill.ok).toBe(false);
+
+    const validFulfill = fulfillSkillRequest(
+      reqRes.state,
+      {
+        requestId: reqRes.request.id,
+        mentorId: 'mem-aarav',
+        slotStartTimes: [now + 5 * HOUR],
+      },
+      now
+    );
+    expect(validFulfill.ok).toBe(true);
+    if (!validFulfill.ok) return;
+    const updatedReq = validFulfill.state.skillRequests.find(
+      (r) => r.id === reqRes.request.id
+    );
+    expect(updatedReq?.status).toBe('Fulfilled');
   });
 });

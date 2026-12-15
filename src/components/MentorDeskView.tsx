@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  DoorOpen,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -37,6 +38,7 @@ interface MentorDeskViewProps {
     slotStartTimes: number[];
   }) => boolean;
   onCompleteBooking: (bookingId: string) => void;
+  onOpenRoom: (bookingId: string) => void;
 }
 
 export function MentorDeskView({
@@ -44,6 +46,7 @@ export function MentorDeskView({
   now,
   onCreateOffer,
   onCompleteBooking,
+  onOpenRoom,
 }: MentorDeskViewProps) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -429,9 +432,18 @@ export function MentorDeskView({
                           display: 'flex',
                           flexDirection: 'column',
                           alignItems: 'flex-end',
-                          gap: 4,
+                          gap: 6,
                         }}
                       >
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => onOpenRoom(booking.id)}
+                        >
+                          <DoorOpen size={14} />
+                          Open Room
+                        </button>
+
                         {booking.status === 'Booked' && (
                           <>
                             <button

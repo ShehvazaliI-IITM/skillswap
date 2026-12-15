@@ -3,6 +3,7 @@ import {
   Award,
   CalendarCheck2,
   Coins,
+  Lightbulb,
   Presentation,
   ShieldCheck,
   Sparkles,
@@ -20,10 +21,12 @@ import type { AppState } from '../types';
 export type PageRoute =
   | 'home'
   | 'marketplace'
+  | 'requests'
   | 'wallet'
   | 'sessions'
   | 'mentor'
-  | 'leaderboard';
+  | 'leaderboard'
+  | `session/${string}`;
 
 interface LandingViewProps {
   state: AppState;
@@ -138,7 +141,7 @@ export function LandingView({
                 </div>
               </div>
             </div>
-            <span className="badge badge-success">Active Demo Profile</span>
+            <span className="badge badge-success">Active Member</span>
           </div>
 
           <div className="landing-stats-grid">
@@ -188,9 +191,9 @@ export function LandingView({
             }}
           >
             <ShieldCheck size={16} color="var(--success)" style={{ flexShrink: 0 }} />
-            <span>
-              Switch members anytime from the top bar to test learner &amp; mentor
-              flows side by side.
+              <span>
+              Switch member profiles anytime from the top bar or create a new
+              member to test learner &amp; mentor flows side by side.
             </span>
           </div>
         </div>
@@ -381,6 +384,41 @@ export function LandingView({
               }}
             >
               Open Mentor Desk <ArrowRight size={14} />
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="module-jump-card"
+            onClick={() => onNavigate('requests')}
+          >
+            <div>
+              <div className="badges-row" style={{ marginBottom: 10 }}>
+                <span className="badge badge-warning tabular">
+                  <Lightbulb size={13} />{' '}
+                  {state.skillRequests.filter((r) => r.status === 'Open').length}{' '}
+                  Open
+                </span>
+              </div>
+              <h3 style={{ fontSize: '1.05rem', marginBottom: 5 }}>
+                Skill Request Board
+              </h3>
+              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                Post skills you want to learn or fulfill peer requests into real
+                Marketplace offers.
+              </p>
+            </div>
+            <span
+              style={{
+                fontSize: '0.84rem',
+                fontWeight: 700,
+                color: 'var(--primary-text)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+              }}
+            >
+              Open Request Board <ArrowRight size={14} />
             </span>
           </button>
 

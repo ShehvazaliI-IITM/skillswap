@@ -3,37 +3,56 @@ import {
   AlertCircle,
   ArrowLeft,
   Award,
+  Bell,
   BookOpen,
   CalendarCheck2,
   CheckCircle2,
   Coins,
   Home,
+  Lightbulb,
   Moon,
   Presentation,
   RotateCcw,
+  ShieldCheck,
   Sparkles,
   Store,
   Sun,
+  UserPlus,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { BookingModal } from './components/BookingModal';
+import { ConfettiBurst } from './components/ConfettiBurst';
 import { IntroSplash } from './components/IntroSplash';
 import { LandingView, type PageRoute } from './components/LandingView';
 import { LeaderboardView } from './components/LeaderboardView';
 import { MarketplaceView } from './components/MarketplaceView';
 import { MentorDeskView } from './components/MentorDeskView';
 import { MySessionsView } from './components/MySessionsView';
+import { NewMemberModal } from './components/NewMemberModal';
+import { OfferDetailModal } from './components/OfferDetailModal';
+import { RequestsView } from './components/RequestsView';
+import { SessionRoomView } from './components/SessionRoomView';
+import { SystemAuditModal } from './components/SystemAuditModal';
 import { WalletView } from './components/WalletView';
 import { APP_CONFIG } from './config';
 import {
   bookSession,
   cancelBooking,
   completeBooking,
+  createMember,
   createOffer,
+  createSkillRequest,
+  fulfillSkillRequest,
   getActiveBookingsCount,
   getMemberBalance,
   getMemberById,
+  markNotificationsRead,
   rateBooking,
+  sendSessionMessage,
+  toggleBookmark,
+  updateSessionNotes,
 } from './engine/skillswapEngine';
 import type {
   AppState,
@@ -42,11 +61,15 @@ import type {
   SkillLevel,
   SkillOffer,
 } from './types';
+import { formatRelativeTime } from './utils/formatters';
+import { playChime } from './utils/sound';
 import {
   loadAppState,
+  loadSoundEnabled,
   loadTheme,
   resetAppState,
   saveAppState,
+  saveSoundEnabled,
   saveTheme,
 } from './utils/storage';
 
@@ -55,30 +78,39 @@ interface BannerFeedback {
   text: string;
 }
 
-const VALID_ROUTES: PageRoute[] = [
+const STATIC_ROUTES = [
   'home',
   'marketplace',
+  'requests',
   'wallet',
   'sessions',
   'mentor',
   'leaderboard',
-];
+] as const;
 
 function parseHashRoute(): PageRoute {
-  const clean = window.location.hash.replace(/^#\/?/, '').toLowerCase();
-  if (VALID_ROUTES.includes(clean as PageRoute)) {
-    return clean as PageRoute;
+  const raw = window.location.hash.replace(/^#\/?/, '');
+  const lower = raw.toLowerCase();
+  if ((STATIC_ROUTES as readonly string[]).includes(lower)) {
+    return lower as PageRoute;
+  }
+  if (raw.startsWith('session/') && raw.length > 'session/'.length) {
+    return raw as PageRoute;
   }
   return 'home';
 }
 
 const PAGE_META: Record<
-  Exclude<PageRoute, 'home'>,
+  Exclude<PageRoute, 'home' | `session/${string}`>,
   { title: string; subtitle: string }
 > = {
   marketplace: {
     title: 'Skill Marketplace',
     subtitle: 'Browse peer-led offers, filter by level & category, and book open slots',
+  },
+  requests: {
+    title: 'Skill Request Board',
+    subtitle: 'Post skills you want to learn or fulfill requests into open Marketplace offers',
   },
   wallet: {
     title: 'Credit Wallet & Ledger',
@@ -86,7 +118,7 @@ const PAGE_META: Record<
   },
   sessions: {
     title: 'My Learning Sessions',
-    subtitle: 'Manage bookings, 2-hour cancellation refunds, and mentor reviews',
+    subtitle: 'Manage bookings, 2-hour cancellation refunds, session rooms, and reviews',
   },
   mentor: {
     title: 'Mentor Desk',
@@ -102,8 +134,16 @@ export function App() {
   const [state, setState] = useState<AppState>(() => loadAppState());
   const [route, setRoute] = useState<PageRoute>(() => parseHashRoute());
   const [theme, setTheme] = useState<'light' | 'dark'>(() => loadTheme());
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() =>
+    loadSoundEnabled()
+  );
   const [now, setNow] = useState<number>(() => Date.now());
   const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
+  const [inspectOfferId, setInspectOfferId] = useState<string | null>(null);
+  const [showNewMember, setShowNewMember] = useState(false);
+  const [showAudit, setShowAudit] = useState(false);
+  const [showNotifs, setShowNotifs] = useState(false);
+  const [confettiKey, setConfettiKey] = useState(0);
   const [banner, setBanner] = useState<BannerFeedback | null>(null);
   const [showIntro, setShowIntro] = useState<boolean>(() => {
     try {
@@ -123,8 +163,13 @@ export function App() {
   }, [theme]);
 
   useEffect(() => {
+    saveSoundEnabled(soundEnabled);
+  }, [soundEnabled]);
+
+  useEffect(() => {
     const onHashChange = () => {
       setRoute(parseHashRoute());
+      setShowNotifs(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     window.addEventListener('hashchange', onHashChange);
@@ -145,6 +190,7 @@ export function App() {
     } else {
       setRoute(nextRoute);
     }
+    setShowNotifs(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -158,8 +204,9 @@ export function App() {
   }, []);
 
   const handleReplayIntro = useCallback(() => {
+    playChime('intro', soundEnabled);
     setShowIntro(true);
-  }, []);
+  }, [soundEnabled]);
 
   const activeMember =
     getMemberById(state, state.activeMemberId) ?? state.members[0];
@@ -168,16 +215,33 @@ export function App() {
   const mentorPendingCount = state.bookings.filter(
     (b) => b.mentorId === activeMember.id && b.status === 'Booked'
   ).length;
+  const openRequestsCount = state.skillRequests.filter(
+    (r) => r.status === 'Open'
+  ).length;
+
+  const memberNotifications = state.notifications.filter(
+    (n) => n.recipientId === activeMember.id
+  );
+  const unreadCount = memberNotifications.filter((n) => !n.read).length;
 
   const selectedOffer =
     selectedOfferId !== null
       ? state.offers.find((o) => o.id === selectedOfferId) ?? null
       : null;
 
+  const inspectOffer =
+    inspectOfferId !== null
+      ? state.offers.find((o) => o.id === inspectOfferId) ?? null
+      : null;
+
+  const activeBookmarks = new Set(state.bookmarks[activeMember.id] ?? []);
+
   const handleSwitchMember = (memberId: string) => {
     const nextMember = getMemberById(state, memberId);
     setState((prev) => ({ ...prev, activeMemberId: memberId }));
     setSelectedOfferId(null);
+    setInspectOfferId(null);
+    setShowNotifs(false);
     setNow(Date.now());
     if (nextMember) {
       setBanner({
@@ -187,15 +251,39 @@ export function App() {
     }
   };
 
-  const handleResetDemo = () => {
+  const handleResetData = () => {
     const fresh = resetAppState();
     setState(fresh);
     setSelectedOfferId(null);
+    setInspectOfferId(null);
+    setShowNotifs(false);
     setNow(Date.now());
     setBanner({
       kind: 'info',
-      text: 'Demo data restored to initial state (10 starting credits, 14 offers, clean sample bookings).',
+      text: 'Platform data restored to initial state (10 starting credits, 14 offers, clean sample records).',
     });
+  };
+
+  const handleCreateMember = (input: {
+    name: string;
+    major: string;
+    bio: string;
+    avatarColor: string;
+  }) => {
+    const res = createMember(state, input);
+    if (!res.ok) {
+      playChime('error', soundEnabled);
+      return res;
+    }
+    setState(res.state);
+    playChime('success', soundEnabled);
+    setConfettiKey((k) => k + 1);
+    setBanner({ kind: 'success', text: res.message });
+    return { ok: true as const };
+  };
+
+  const handleToggleBookmark = (offerId: string) => {
+    setState((prev) => toggleBookmark(prev, { memberId: activeMember.id, offerId }));
   };
 
   const handleAttemptSelfBooking = (offer: SkillOffer) => {
@@ -213,10 +301,12 @@ export function App() {
         currentNow
       );
       if (!res.ok) {
+        playChime('error', soundEnabled);
         setBanner({ kind: 'error', text: res.error });
         return;
       }
     }
+    playChime('error', soundEnabled);
     setBanner({
       kind: 'error',
       text: 'Blocked: You cannot book your own skill offer.',
@@ -236,10 +326,13 @@ export function App() {
       currentNow
     );
     if (!res.ok) {
+      playChime('error', soundEnabled);
       setBanner({ kind: 'error', text: res.error });
       return res;
     }
     setState(res.state);
+    playChime('success', soundEnabled);
+    setConfettiKey((k) => k + 1);
     setBanner({ kind: 'success', text: res.message });
     return { ok: true as const, booking: res.booking, message: res.message };
   };
@@ -253,10 +346,12 @@ export function App() {
       currentNow
     );
     if (!res.ok) {
+      playChime('error', soundEnabled);
       setBanner({ kind: 'error', text: res.error });
       return;
     }
     setState(res.state);
+    playChime('notify', soundEnabled);
     setBanner({ kind: 'success', text: res.message });
   };
 
@@ -278,10 +373,13 @@ export function App() {
       currentNow
     );
     if (!res.ok) {
+      playChime('error', soundEnabled);
       setBanner({ kind: 'error', text: res.error });
       return false;
     }
     setState(res.state);
+    playChime('success', soundEnabled);
+    if (rating === 5) setConfettiKey((k) => k + 1);
     setBanner({ kind: 'success', text: res.message });
     return true;
   };
@@ -295,10 +393,13 @@ export function App() {
       currentNow
     );
     if (!res.ok) {
+      playChime('error', soundEnabled);
       setBanner({ kind: 'error', text: res.error });
       return;
     }
     setState(res.state);
+    playChime('success', soundEnabled);
+    setConfettiKey((k) => k + 1);
     setBanner({ kind: 'success', text: res.message });
   };
 
@@ -322,17 +423,108 @@ export function App() {
       currentNow
     );
     if (!res.ok) {
+      playChime('error', soundEnabled);
       setBanner({ kind: 'error', text: res.error });
       return false;
     }
     setState(res.state);
+    playChime('success', soundEnabled);
     setBanner({ kind: 'success', text: res.message });
     return true;
   };
 
+  const handleSendSessionMessage = (bookingId: string, text: string): boolean => {
+    const currentNow = Date.now();
+    setNow(currentNow);
+    const res = sendSessionMessage(
+      state,
+      { bookingId, senderId: state.activeMemberId, text },
+      currentNow
+    );
+    if (!res.ok) {
+      playChime('error', soundEnabled);
+      setBanner({ kind: 'error', text: res.error });
+      return false;
+    }
+    setState(res.state);
+    playChime('notify', soundEnabled);
+    return true;
+  };
+
+  const handleSaveSessionNotes = (bookingId: string, notes: string) => {
+    const res = updateSessionNotes(state, {
+      bookingId,
+      memberId: state.activeMemberId,
+      notes,
+    });
+    if (!res.ok) {
+      setBanner({ kind: 'error', text: res.error });
+      return;
+    }
+    setState(res.state);
+    setBanner({ kind: 'success', text: res.message });
+  };
+
+  const handleCreateRequest = (input: {
+    title: string;
+    details: string;
+    category: Category;
+    level: SkillLevel;
+    durationMinutes: SessionDuration;
+    maxCredits: number;
+  }): boolean => {
+    const currentNow = Date.now();
+    setNow(currentNow);
+    const res = createSkillRequest(
+      state,
+      { requesterId: state.activeMemberId, ...input },
+      currentNow
+    );
+    if (!res.ok) {
+      playChime('error', soundEnabled);
+      setBanner({ kind: 'error', text: res.error });
+      return false;
+    }
+    setState(res.state);
+    playChime('success', soundEnabled);
+    setBanner({ kind: 'success', text: res.message });
+    return true;
+  };
+
+  const handleFulfillRequest = (
+    requestId: string,
+    slotStartTimes: number[]
+  ): boolean => {
+    const currentNow = Date.now();
+    setNow(currentNow);
+    const res = fulfillSkillRequest(
+      state,
+      { requestId, mentorId: state.activeMemberId, slotStartTimes },
+      currentNow
+    );
+    if (!res.ok) {
+      playChime('error', soundEnabled);
+      setBanner({ kind: 'error', text: res.error });
+      return false;
+    }
+    setState(res.state);
+    playChime('success', soundEnabled);
+    setConfettiKey((k) => k + 1);
+    setBanner({ kind: 'success', text: res.message });
+    return true;
+  };
+
+  const isSessionRoomRoute = route.startsWith('session/');
+  const sessionRoomId = isSessionRoomRoute ? route.slice('session/'.length) : '';
+  const isStandardSubpage = route !== 'home' && !isSessionRoomRoute;
+  const subpageKey = isStandardSubpage
+    ? (route as Exclude<PageRoute, 'home' | `session/${string}`>)
+    : null;
+
   return (
     <div>
       {showIntro && <IntroSplash onComplete={handleIntroComplete} />}
+      <ConfettiBurst triggerKey={confettiKey} />
 
       <header className="topbar">
         <div className="container topbar-inner">
@@ -374,6 +566,16 @@ export function App() {
 
             <button
               type="button"
+              className={`top-nav-link ${route === 'requests' ? 'active' : ''}`}
+              onClick={() => navigate('requests')}
+            >
+              <Lightbulb size={15} />
+              Requests
+              <span className="tab-count tabular">{openRequestsCount}</span>
+            </button>
+
+            <button
+              type="button"
               className={`top-nav-link ${route === 'wallet' ? 'active' : ''}`}
               onClick={() => navigate('wallet')}
             >
@@ -384,11 +586,13 @@ export function App() {
 
             <button
               type="button"
-              className={`top-nav-link ${route === 'sessions' ? 'active' : ''}`}
+              className={`top-nav-link ${
+                route === 'sessions' || isSessionRoomRoute ? 'active' : ''
+              }`}
               onClick={() => navigate('sessions')}
             >
               <CalendarCheck2 size={15} />
-              My Sessions
+              Sessions
               <span className="tab-count tabular">{activeBookingsCount}</span>
             </button>
 
@@ -398,7 +602,7 @@ export function App() {
               onClick={() => navigate('mentor')}
             >
               <Presentation size={15} />
-              Mentor Desk
+              Mentor
               <span className="tab-count tabular">{mentorPendingCount}</span>
             </button>
 
@@ -424,7 +628,7 @@ export function App() {
                 htmlFor="member-select"
                 style={{ position: 'absolute', left: -9999 }}
               >
-                Active Demo Member
+                Active Member
               </label>
               <select
                 id="member-select"
@@ -442,6 +646,110 @@ export function App() {
 
             <button
               type="button"
+              className="icon-btn"
+              onClick={() => setShowNewMember(true)}
+              aria-label="Create new member"
+              title="Join as New Member (+10 credits)"
+            >
+              <UserPlus size={15} />
+            </button>
+
+            <div className="notif-wrap">
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setShowNotifs((prev) => !prev)}
+                aria-label="Notifications"
+                title="Activity Notifications"
+              >
+                <Bell size={15} />
+              </button>
+              {unreadCount > 0 && (
+                <span className="notif-dot tabular">{unreadCount}</span>
+              )}
+
+              {showNotifs && (
+                <div className="notif-popover" role="region" aria-label="Notifications">
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: 10,
+                    }}
+                  >
+                    <strong style={{ fontSize: '0.88rem' }}>
+                      Notifications ({memberNotifications.length})
+                    </strong>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() =>
+                          setState((prev) =>
+                            markNotificationsRead(prev, activeMember.id)
+                          )
+                        }
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+
+                  {memberNotifications.length === 0 ? (
+                    <div
+                      style={{
+                        textAlign: 'center',
+                        padding: 18,
+                        color: 'var(--text-muted)',
+                        fontSize: '0.84rem',
+                      }}
+                    >
+                      No notifications yet for {activeMember.name}.
+                    </div>
+                  ) : (
+                    memberNotifications.slice(0, 8).map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        className={`notif-item ${!n.read ? 'unread' : ''}`}
+                        onClick={() => {
+                          setState((prev) =>
+                            markNotificationsRead(prev, activeMember.id)
+                          );
+                          navigate(n.targetRoute as PageRoute);
+                        }}
+                      >
+                        <div style={{ fontWeight: 700, fontSize: '0.84rem' }}>
+                          {n.title}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: '0.8rem',
+                            color: 'var(--text-secondary)',
+                            marginTop: 2,
+                          }}
+                        >
+                          {n.body}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: '0.72rem',
+                            color: 'var(--text-muted)',
+                            marginTop: 4,
+                          }}
+                        >
+                          {formatRelativeTime(n.timestamp, now)}
+                        </div>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
               className="wallet-pill tabular"
               onClick={() => navigate('wallet')}
               title="Open Credit Wallet"
@@ -452,9 +760,19 @@ export function App() {
 
             <button
               type="button"
+              className="icon-btn"
+              onClick={() => setShowAudit(true)}
+              aria-label="Open ledger and rules audit"
+              title="Ledger & Rules Audit"
+            >
+              <ShieldCheck size={15} />
+            </button>
+
+            <button
+              type="button"
               className="btn btn-secondary btn-sm"
-              onClick={handleResetDemo}
-              title="Restore initial demo data"
+              onClick={handleResetData}
+              title="Restore initial platform data"
             >
               <RotateCcw size={14} />
               Reset
@@ -473,6 +791,16 @@ export function App() {
             <button
               type="button"
               className="icon-btn"
+              onClick={() => setSoundEnabled((prev) => !prev)}
+              aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
+              title={soundEnabled ? 'Sound On' : 'Sound Muted'}
+            >
+              {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+            </button>
+
+            <button
+              type="button"
+              className="icon-btn"
               onClick={() =>
                 setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))
               }
@@ -486,11 +814,14 @@ export function App() {
       </header>
 
       <main className="container">
-        {route !== 'home' && (
+        {subpageKey && (
           <div className="page-header-strip">
             <div>
               <div className="badges-row" style={{ marginBottom: 6 }}>
-                <span className="roll-badge" style={{ fontSize: '0.74rem', padding: '3px 10px' }}>
+                <span
+                  className="roll-badge"
+                  style={{ fontSize: '0.74rem', padding: '3px 10px' }}
+                >
                   Roll No: {APP_CONFIG.rollNumber}
                 </span>
                 <span className="badge badge-neutral">
@@ -498,9 +829,11 @@ export function App() {
                 </span>
               </div>
               <h1 style={{ fontSize: '1.45rem', fontWeight: 800 }}>
-                {PAGE_META[route].title}
+                {PAGE_META[subpageKey].title}
               </h1>
-              <p className="section-subtitle">{PAGE_META[route].subtitle}</p>
+              <p className="section-subtitle">
+                {PAGE_META[subpageKey].subtitle}
+              </p>
             </div>
 
             <button
@@ -554,9 +887,21 @@ export function App() {
               state={state}
               now={now}
               onSelectOfferToBook={(offer) => setSelectedOfferId(offer.id)}
+              onInspectOffer={(offer) => setInspectOfferId(offer.id)}
+              onToggleBookmark={handleToggleBookmark}
               onAttemptSelfBooking={handleAttemptSelfBooking}
             />
           </div>
+        )}
+
+        {route === 'requests' && (
+          <RequestsView
+            state={state}
+            now={now}
+            onCreateRequest={handleCreateRequest}
+            onFulfillRequest={handleFulfillRequest}
+            onGoToMarketplace={() => navigate('marketplace')}
+          />
         )}
 
         {route === 'wallet' && <WalletView state={state} />}
@@ -568,6 +913,7 @@ export function App() {
               now={now}
               onCancelBooking={handleCancelBooking}
               onRateBooking={handleRateBooking}
+              onOpenRoom={(id) => navigate(`session/${id}`)}
             />
           </div>
         )}
@@ -579,11 +925,27 @@ export function App() {
               now={now}
               onCreateOffer={handleCreateOffer}
               onCompleteBooking={handleCompleteBooking}
+              onOpenRoom={(id) => navigate(`session/${id}`)}
             />
           </div>
         )}
 
         {route === 'leaderboard' && <LeaderboardView state={state} />}
+
+        {isSessionRoomRoute && (
+          <div style={{ marginTop: 22 }}>
+            <SessionRoomView
+              state={state}
+              bookingId={sessionRoomId}
+              onBack={() => navigate('sessions')}
+              onSendMessage={handleSendSessionMessage}
+              onSaveNotes={handleSaveSessionNotes}
+              onCancelBooking={handleCancelBooking}
+              onCompleteBooking={handleCompleteBooking}
+              onRateBooking={handleRateBooking}
+            />
+          </div>
+        )}
 
         <footer className="footer">
           <span>
@@ -591,12 +953,73 @@ export function App() {
             <strong>{APP_CONFIG.studentName}</strong> · Roll No:{' '}
             <strong>{APP_CONFIG.rollNumber}</strong>
           </span>
-          <span>
-            All credits derive from Starting Grant (10) + Ledger Entries ·
-            Persisted in Local Storage
+          <span style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setShowAudit(true)}
+            >
+              <ShieldCheck size={14} />
+              System Ledger Audit
+            </button>
+            <span>Persisted in Local Storage</span>
           </span>
         </footer>
       </main>
+
+      {/* Mobile Bottom Navigation */}
+      <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
+        <button
+          type="button"
+          className={`mobile-nav-item ${route === 'home' ? 'active' : ''}`}
+          onClick={() => navigate('home')}
+        >
+          <Home size={18} />
+          <span>Home</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-item ${route === 'marketplace' ? 'active' : ''}`}
+          onClick={() => navigate('marketplace')}
+        >
+          <Store size={18} />
+          <span>Market</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-item ${route === 'requests' ? 'active' : ''}`}
+          onClick={() => navigate('requests')}
+        >
+          <Lightbulb size={18} />
+          <span>Requests</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-item ${route === 'wallet' ? 'active' : ''}`}
+          onClick={() => navigate('wallet')}
+        >
+          <Coins size={18} />
+          <span>Wallet</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-item ${
+            route === 'sessions' || isSessionRoomRoute ? 'active' : ''
+          }`}
+          onClick={() => navigate('sessions')}
+        >
+          <CalendarCheck2 size={18} />
+          <span>Sessions</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-item ${route === 'mentor' ? 'active' : ''}`}
+          onClick={() => navigate('mentor')}
+        >
+          <Presentation size={18} />
+          <span>Mentor</span>
+        </button>
+      </nav>
 
       {selectedOffer && (
         <BookingModal
@@ -607,6 +1030,30 @@ export function App() {
           onClose={() => setSelectedOfferId(null)}
           onGoToMySessions={() => navigate('sessions')}
         />
+      )}
+
+      {inspectOffer && (
+        <OfferDetailModal
+          state={state}
+          offer={inspectOffer}
+          now={now}
+          isBookmarked={activeBookmarks.has(inspectOffer.id)}
+          onToggleBookmark={handleToggleBookmark}
+          onBookNow={(offer) => setSelectedOfferId(offer.id)}
+          onAttemptSelfBooking={handleAttemptSelfBooking}
+          onClose={() => setInspectOfferId(null)}
+        />
+      )}
+
+      {showNewMember && (
+        <NewMemberModal
+          onCreateMember={handleCreateMember}
+          onClose={() => setShowNewMember(false)}
+        />
+      )}
+
+      {showAudit && (
+        <SystemAuditModal state={state} onClose={() => setShowAudit(false)} />
       )}
     </div>
   );

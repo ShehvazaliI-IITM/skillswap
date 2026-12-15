@@ -1,5 +1,14 @@
 import { APP_CONFIG } from '../config';
-import type { AppState, Booking, LedgerEntry, Member, SkillOffer } from '../types';
+import type {
+  AppNotification,
+  AppState,
+  Booking,
+  LedgerEntry,
+  Member,
+  SessionMessage,
+  SkillOffer,
+  SkillRequest,
+} from '../types';
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -1027,14 +1036,127 @@ export function createSeedState(baseNow: number = Date.now()): AppState {
     },
   ];
 
+  const sessionMessages: SessionMessage[] = [
+    {
+      id: 'MSG-1',
+      bookingId: 'SS-1001',
+      senderId: 'mem-maya',
+      text: 'Hi Daniel! I know basic open chords — excited to practice Travis picking patterns today.',
+      timestamp: now - 90 * MIN,
+    },
+    {
+      id: 'MSG-2',
+      bookingId: 'SS-1001',
+      senderId: 'mem-daniel',
+      text: 'Awesome Maya! Have your acoustic tuned to standard EADGBE and we will start slow at 70 BPM.',
+      timestamp: now - 70 * MIN,
+    },
+    {
+      id: 'MSG-3',
+      bookingId: 'SS-1007',
+      senderId: 'mem-sofia',
+      text: 'Hey Leo, I have your behavioral prep rubric ready whenever you join the session room.',
+      timestamp: now - 50 * MIN,
+    },
+  ];
+
+  const sessionNotes: Record<string, string> = {
+    'SS-1001':
+      'Agenda:\n1. Warm-up thumb alternation (6th-4th strings)\n2. Dust in the Wind picking pattern\n3. Smooth C -> Am -> G transitions',
+    'SS-1002':
+      'Bring 2 STAR stories for leadership/conflict and 1 technical deep-dive project.',
+  };
+
+  const notifications: AppNotification[] = [
+    {
+      id: 'NOTIF-1',
+      recipientId: 'mem-sofia',
+      title: 'Session Ready to Complete',
+      body: 'SS-1007 with Leo Park has started — mark it Completed in Mentor Desk to earn +3 credits.',
+      timestamp: now - 40 * MIN,
+      read: false,
+      targetRoute: 'mentor',
+    },
+    {
+      id: 'NOTIF-2',
+      recipientId: 'mem-leo',
+      title: 'Rate Your Completed Session',
+      body: 'Your session SS-1010 ("Resume & Portfolio Teardown") is Completed. Leave a 1–5 star rating!',
+      timestamp: now - 22 * HOUR,
+      read: false,
+      targetRoute: 'sessions',
+    },
+    {
+      id: 'NOTIF-3',
+      recipientId: 'mem-maya',
+      title: 'Session Starting Soon',
+      body: 'SS-1001 ("Acoustic Guitar Fingerpicking Basics") starts in about 1 hour.',
+      timestamp: now - 30 * MIN,
+      read: false,
+      targetRoute: 'session/SS-1001',
+    },
+  ];
+
+  const skillRequests: SkillRequest[] = [
+    {
+      id: 'REQ-101',
+      requesterId: 'mem-maya',
+      title: 'Docker & Compose for Local Dev',
+      details:
+        'Need a practical 60-minute walkthrough on writing a Dockerfile and multi-container compose setup for a Node + Postgres app.',
+      category: 'Programming',
+      level: 'Beginner',
+      durationMinutes: 60,
+      maxCredits: 3,
+      status: 'Open',
+      createdAt: now - 8 * HOUR,
+    },
+    {
+      id: 'REQ-102',
+      requesterId: 'mem-aarav',
+      title: 'Chord Voicings for Lo-Fi Piano',
+      details:
+        'Looking to understand 7th and 9th chord progressions in Ableton or on a MIDI keyboard.',
+      category: 'Music',
+      level: 'Intermediate',
+      durationMinutes: 30,
+      maxCredits: 2,
+      status: 'Open',
+      createdAt: now - 5 * HOUR,
+    },
+    {
+      id: 'REQ-103',
+      requesterId: 'mem-daniel',
+      title: 'UI Typography & Color Contrast Audit',
+      details:
+        'Want feedback on spacing, type hierarchy, and dark-mode contrast for my music portfolio site.',
+      category: 'Design',
+      level: 'Beginner',
+      durationMinutes: 30,
+      maxCredits: 2,
+      status: 'Open',
+      createdAt: now - 3 * HOUR,
+    },
+  ];
+
   return {
     members,
     offers,
     bookings,
     ledger,
+    sessionMessages,
+    sessionNotes,
+    notifications,
+    skillRequests,
+    bookmarks: {
+      'mem-aarav': ['OFF-6', 'OFF-12'],
+    },
     nextBookingSeq: 1013,
     nextOfferSeq: 15,
     nextLedgerSeq: 18,
+    nextRequestSeq: 104,
+    nextMessageSeq: 4,
+    nextNotificationSeq: 4,
     activeMemberId: 'mem-aarav',
   };
 }

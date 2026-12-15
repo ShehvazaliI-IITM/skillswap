@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CalendarDays, List, Star } from 'lucide-react';
+import { CalendarDays, DoorOpen, List, Star } from 'lucide-react';
 import {
   getMemberById,
   previewCancellationRefund,
@@ -12,6 +12,7 @@ interface MySessionsViewProps {
   now: number;
   onCancelBooking: (bookingId: string) => void;
   onRateBooking: (bookingId: string, rating: number, reviewNote?: string) => boolean;
+  onOpenRoom: (bookingId: string) => void;
 }
 
 export function MySessionsView({
@@ -19,6 +20,7 @@ export function MySessionsView({
   now,
   onCancelBooking,
   onRateBooking,
+  onOpenRoom,
 }: MySessionsViewProps) {
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
   const [statusFilter, setStatusFilter] = useState<'All' | BookingStatus>('All');
@@ -415,6 +417,15 @@ export function MySessionsView({
                   </div>
 
                   <div className="session-actions">
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => onOpenRoom(booking.id)}
+                    >
+                      <DoorOpen size={14} />
+                      Open Room
+                    </button>
+
                     {booking.status === 'Booked' && !isConfirming && (
                       <>
                         <button

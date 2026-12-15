@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  Bookmark,
   Clock,
   Filter,
   Search,
@@ -27,6 +28,8 @@ interface MarketplaceViewProps {
   state: AppState;
   now: number;
   onSelectOfferToBook: (offer: SkillOffer) => void;
+  onInspectOffer: (offer: SkillOffer) => void;
+  onToggleBookmark: (offerId: string) => void;
   onAttemptSelfBooking: (offer: SkillOffer) => void;
 }
 
@@ -34,12 +37,20 @@ export function MarketplaceView({
   state,
   now,
   onSelectOfferToBook,
+  onInspectOffer,
+  onToggleBookmark,
   onAttemptSelfBooking,
 }: MarketplaceViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'All' | Category>('All');
   const [levelFilter, setLevelFilter] = useState<'All' | SkillLevel>('All');
   const [sortBy, setSortBy] = useState<SortOption>('rating-desc');
+  const [savedOnly, setSavedOnly] = useState(false);
+
+  const bookmarkedIds = useMemo(
+    () => new Set(state.bookmarks[state.activeMemberId] ?? []),
+    [state.bookmarks, state.activeMemberId]
+  );
 
   const recommendations = useMemo(
     () => getRecommendedOffers(state, state.activeMemberId, now, 3),
@@ -56,6 +67,9 @@ export function MarketplaceView({
         return { offer, mentor, stats };
       })
       .filter(({ offer, mentor }) => {
+        if (savedOnly && !bookmarkedIds.has(offer.id)) {
+          return false;
+        }
         if (categoryFilter !== 'All' && offer.category !== categoryFilter) {
           return false;
         }
@@ -88,24 +102,34 @@ export function MarketplaceView({
             (b.stats.averageRating ?? 0) - (a.stats.averageRating ?? 0)
           );
         }
-        // Default: rating-desc
         return (
           (b.stats.averageRating ?? -1) - (a.stats.averageRating ?? -1) ||
           b.stats.ratingCount - a.stats.ratingCount ||
           a.offer.creditCost - b.offer.creditCost
         );
       });
-  }, [state, now, searchQuery, categoryFilter, levelFilter, sortBy]);
+  }, [
+    state,
+    now,
+    searchQuery,
+    categoryFilter,
+    levelFilter,
+    sortBy,
+    savedOnly,
+    bookmarkedIds,
+  ]);
 
   const hasActiveFilters =
     searchQuery.trim() !== '' ||
     categoryFilter !== 'All' ||
-    levelFilter !== 'All';
+    levelFilter !== 'All' ||
+    savedOnly;
 
   const resetFilters = () => {
     setSearchQuery('');
     setCategoryFilter('All');
     setLevelFilter('All');
+    setSavedOnly(false);
   };
 
   return (
@@ -114,7 +138,7 @@ export function MarketplaceView({
         <div className="rec-section">
           <div className="section-header" style={{ marginBottom: 4 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Sparkles size={18} color="var(--accent)" />
+              <Sparkles size={18} color="var(--primary)" />
               <h2 className="section-title" style={{ fontSize: '1rem' }}>
                 Recommended for You
               </h2>
@@ -191,6 +215,18 @@ export function MarketplaceView({
               skill offers
             </p>
           </div>
+
+          <button
+            type="button"
+            className={`btn btn-sm ${savedOnly ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setSavedOnly((prev) => !prev)}
+          >
+            <Bookmark
+              size={14}
+              fill={savedOnly ? 'currentColor' : 'none'}
+            />
+            Saved ({bookmarkedIds.size})
+          </button>
         </div>
 
         <div className="filters-bar">
@@ -280,7 +316,7 @@ export function MarketplaceView({
             <Filter size={28} style={{ marginBottom: 8 }} />
             <h3>No matching skill offers</h3>
             <p>
-              Try adjusting your search term, category, or skill level filter.
+              Try adjusting your search term, category, level, or saved filter.
             </p>
             <button
               type="button"
@@ -296,6 +332,7 @@ export function MarketplaceView({
             {filteredOffers.map(({ offer, mentor, stats }) => {
               const isOwnOffer = offer.mentorId === state.activeMemberId;
               const isFullyBooked = stats.isFullyBooked;
+              const isSaved = bookmarkedIds.has(offer.id);
 
               return (
                 <article
@@ -305,26 +342,79 @@ export function MarketplaceView({
                   }`}
                 >
                   <div>
-                    <div className="badges-row">
-                      <span className="badge badge-primary">
-                        {offer.category}
-                      </span>
-                      <span className="badge badge-neutral">{offer.level}</span>
-                      <span className="badge badge-neutral">
-                        <Clock size={12} /> {offer.durationMinutes} min
-                      </span>
-                      {isOwnOffer && (
-                        <span className="badge badge-warning">Your Offer</span>
-                      )}
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        gap: 8,
+                      }}
+                    >
+                      <div className="badges-row">
+                        <span className="badge badge-primary">
+                          {offer.category}
+                        </span>
+                        <span className="badge badge-neutral">
+                          {offer.level}
+                        </span>
+                        <span className="badge badge-neutral">
+                          <Clock size={12} /> {offer.durationMinutes} min
+                        </span>
+                        {isOwnOffer && (
+                          <span className="badge badge-warning">
+                            Your Offer
+                          </span>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        style={{ width: 30, height: 30, flexShrink: 0 }}
+                        onClick={() => onToggleBookmark(offer.id)}
+                        aria-label={isSaved ? 'Remove saved offer' : 'Save offer'}
+                        title={isSaved ? 'Saved' : 'Save offer'}
+                      >
+                        <Bookmark
+                          size={14}
+                          fill={isSaved ? 'var(--gold)' : 'none'}
+                          color={isSaved ? 'var(--gold)' : 'currentColor'}
+                        />
+                      </button>
                     </div>
 
-                    <h3 className="offer-title">{offer.title}</h3>
+                    <h3 className="offer-title">
+                      <button
+                        type="button"
+                        onClick={() => onInspectOffer(offer)}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          padding: 0,
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                          fontWeight: 700,
+                        }}
+                      >
+                        {offer.title}
+                      </button>
+                    </h3>
                     <p className="offer-desc">{offer.description}</p>
                   </div>
 
                   <div>
                     <div className="offer-meta-row">
-                      <div className="mentor-chip">
+                      <button
+                        type="button"
+                        className="mentor-chip"
+                        onClick={() => onInspectOffer(offer)}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          padding: 0,
+                          cursor: 'pointer',
+                        }}
+                      >
                         <span
                           className="member-avatar"
                           style={{
@@ -337,7 +427,7 @@ export function MarketplaceView({
                           {mentor?.avatarInitials ?? 'M'}
                         </span>
                         <span>{mentor?.name ?? 'Unknown Mentor'}</span>
-                      </div>
+                      </button>
 
                       {stats.averageRating !== null ? (
                         <span className="rating-chip tabular">
