@@ -1,8 +1,8 @@
 export type ThemeId =
-  | 'obsidian-emerald'
-  | 'midnight-sapphire'
-  | 'royal-amethyst'
-  | 'porcelain-light';
+  | 'cyber-lime'
+  | 'solaris-amber'
+  | 'nordic-cobalt'
+  | 'editorial-paper';
 
 export interface SessionChecklistItem {
   id: string;

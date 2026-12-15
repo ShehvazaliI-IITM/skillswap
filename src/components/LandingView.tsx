@@ -7,7 +7,7 @@ import {
   Coins,
   Lightbulb,
   Presentation,
-  ShieldCheck,
+  Radio,
   Sparkles,
   Store,
 } from 'lucide-react';
@@ -74,30 +74,59 @@ export function LandingView({
 
   return (
     <div className="page-transition">
+      {/* Live Exchange Ticker */}
+      <div className="ticker-strip" aria-label="Live Exchange Ticker">
+        <span className="ticker-label">
+          <Radio size={13} />
+          LIVE EXCHANGE
+        </span>
+        <div className="ticker-items">
+          <span>ROLL {APP_CONFIG.rollNumber}</span>
+          <span>•</span>
+          <span>{state.members.length} ACTIVE STUDENTS</span>
+          <span>•</span>
+          <span>{openOffersCount} OPEN OFFERS</span>
+          <span>•</span>
+          <span>{completedCount} COMPLETED SWAPS</span>
+          {recentEvents[0] && (
+            <>
+              <span>•</span>
+              <span>
+                LATEST: {recentEvents[0].actorName.toUpperCase()} (
+                {recentEvents[0].amount > 0
+                  ? `+${recentEvents[0].amount}`
+                  : recentEvents[0].amount}{' '}
+                CR)
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Hero Split Stage */}
       <section className="landing-hero" aria-label="Welcome to SkillSwap">
         <div>
           <div className="landing-eyebrow">
             <span className="roll-badge" data-testid="roll-number">
-              Roll No: {APP_CONFIG.rollNumber}
+              ROLL NO: {APP_CONFIG.rollNumber}
             </span>
             <span className="author-badge">
               <Sparkles size={13} />
-              Created by {APP_CONFIG.studentName}
+              BUILT BY {APP_CONFIG.studentName.toUpperCase()}
             </span>
           </div>
 
           <h1 className="landing-title">
-            Teach One Hour.{' '}
-            <span className="gradient-text">Learn One Hour.</span>
+            Teach One Hour.
             <br />
-            Keep Every Credit Honest.
+            <span className="gradient-text">Learn One Hour.</span>
           </h1>
 
           <p className="landing-subtitle">
-            <strong>SkillSwap</strong> is a fair peer-to-peer student exchange
-            where time replaces money. Earn credits by mentoring peers, book
-            verified slots without clashes, and track every credit in an
-            auditable ledger.
+            <strong>SkillSwap</strong> replaces tutoring fees with an honest
+            time-credit economy. Every student starts with{' '}
+            <strong className="mono">10 CR</strong>, books clash-free 30/60m
+            slots, and settles every exchange on a reconciled ledger.
           </p>
 
           <div className="landing-cta-row">
@@ -106,9 +135,9 @@ export function LandingView({
               className="btn btn-primary"
               onClick={() => onNavigate('marketplace')}
             >
-              <Store size={17} />
+              <Store size={16} />
               Explore Marketplace
-              <ArrowRight size={16} />
+              <ArrowRight size={15} />
             </button>
 
             <button
@@ -116,8 +145,8 @@ export function LandingView({
               className="btn btn-secondary"
               onClick={() => onNavigate('mentor')}
             >
-              <Presentation size={16} />
-              Open Mentor Desk
+              <Presentation size={15} />
+              Mentor Studio
             </button>
 
             <button
@@ -131,90 +160,72 @@ export function LandingView({
           </div>
         </div>
 
-        <div className="landing-right-panel">
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-            }}
+        {/* Orbital Exchange Visual + Live Profile Snapshot */}
+        <div className="orbital-stage">
+          <svg
+            viewBox="0 0 200 200"
+            className="orbital-ring-svg"
+            role="img"
+            aria-label="Time-Credit Exchange Orbit"
           >
-            <div className="mentor-chip">
-              <span
-                className="member-avatar"
-                style={{
-                  backgroundColor: activeMember.avatarColor,
-                  width: 34,
-                  height: 34,
-                  fontSize: '0.82rem',
-                }}
-              >
-                {activeMember.avatarInitials}
-              </span>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '0.94rem' }}>
-                  {activeMember.name}
-                </div>
-                <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                  {activeMember.major}
-                </div>
-              </div>
-            </div>
-            <span className="badge badge-success">Active Member</span>
-          </div>
+            <circle
+              cx="100"
+              cy="100"
+              r="78"
+              fill="none"
+              stroke="var(--border-strong)"
+              strokeWidth="1"
+              strokeDasharray="4 6"
+            />
+            <circle
+              cx="100"
+              cy="100"
+              r="52"
+              fill="none"
+              stroke="var(--primary)"
+              strokeOpacity="0.35"
+              strokeWidth="1.5"
+            />
+            <g className="orbital-rotator">
+              <circle cx="100" cy="22" r="7" fill="var(--primary)" />
+              <circle cx="178" cy="100" r="5" fill="var(--secondary-accent)" />
+              <circle cx="100" cy="178" r="6" fill="var(--gold)" />
+            </g>
+            <text
+              x="100"
+              y="95"
+              textAnchor="middle"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize="24"
+              fontWeight="700"
+              fill="var(--text)"
+            >
+              {balance} CR
+            </text>
+            <text
+              x="100"
+              y="115"
+              textAnchor="middle"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize="9"
+              fontWeight="600"
+              fill="var(--text-muted)"
+            >
+              {activeMember.name.toUpperCase()}
+            </text>
+          </svg>
 
           <div className="landing-stats-grid">
             <div className="metric-box">
-              <div className="metric-value tabular" style={{ color: 'var(--gold)' }}>
-                {balance}
-              </div>
-              <div className="metric-label">Your Credits</div>
+              <div className="metric-value">{activeBookings}/3</div>
+              <div className="metric-label">Active Slots</div>
             </div>
             <div className="metric-box">
-              <div className="metric-value tabular">
-                {activeBookings}/{APP_CONFIG.maxActiveBookings}
-              </div>
-              <div className="metric-label">Active Bookings</div>
-            </div>
-            <div className="metric-box">
-              <div
-                className="metric-value tabular"
-                style={{ color: 'var(--primary)' }}
-              >
+              <div className="metric-value" style={{ color: 'var(--primary-text)' }}>
                 {openOffersCount}/{state.offers.length}
               </div>
-              <div className="metric-label">Open Skill Offers</div>
+              <div className="metric-label">Open Offers</div>
             </div>
-            <div className="metric-box">
-              <div
-                className="metric-value tabular"
-                style={{ color: 'var(--secondary-text)' }}
-              >
-                {completedCount}
-              </div>
-              <div className="metric-label">Completed Swaps</div>
-            </div>
-          </div>
-
-          <div
-            style={{
-              marginTop: 14,
-              padding: '10px 12px',
-              borderRadius: 'var(--radius-sm)',
-              background: 'var(--surface-alt)',
-              fontSize: '0.8rem',
-              color: 'var(--text-secondary)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-            }}
-          >
-            <ShieldCheck size={16} color="var(--success)" style={{ flexShrink: 0 }} />
-            <span>
-              Press <strong>⌘K</strong> / <strong>Ctrl+K</strong> anytime to
-              jump pages, switch members, or change color themes.
-            </span>
           </div>
         </div>
       </section>
@@ -225,12 +236,12 @@ export function LandingView({
           <div className="section-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span className="live-dot" aria-hidden="true" />
-              <Activity size={17} color="var(--primary)" />
-              <h2 className="section-title" style={{ fontSize: '1.04rem' }}>
+              <Activity size={16} color="var(--primary)" />
+              <h2 className="section-title" style={{ fontSize: '1.02rem' }}>
                 Live Platform Ledger Feed
               </h2>
             </div>
-            <span className="badge badge-neutral">Real-Time State</span>
+            <span className="badge badge-neutral mono">REAL-TIME</span>
           </div>
 
           <div className="live-feed-list">
@@ -247,8 +258,9 @@ export function LandingView({
                     <strong>{ev.skillTitle}</strong>
                   </div>
                   <div
+                    className="mono"
                     style={{
-                      fontSize: '0.75rem',
+                      fontSize: '0.73rem',
                       color: 'var(--text-muted)',
                       marginTop: 2,
                     }}
@@ -261,7 +273,7 @@ export function LandingView({
                     ev.amount > 0 ? 'amount-pos' : 'amount-neg'
                   }`}
                 >
-                  {ev.amount > 0 ? `+${ev.amount}` : ev.amount} cr
+                  {ev.amount > 0 ? `+${ev.amount}` : ev.amount} CR
                 </span>
               </div>
             ))}
@@ -271,13 +283,13 @@ export function LandingView({
         <div className="card">
           <div className="section-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <BarChart3 size={17} color="var(--secondary-accent)" />
-              <h2 className="section-title" style={{ fontSize: '1.04rem' }}>
+              <BarChart3 size={16} color="var(--secondary-accent)" />
+              <h2 className="section-title" style={{ fontSize: '1.02rem' }}>
                 Skill Supply by Category
               </h2>
             </div>
             <span className="badge badge-primary tabular">
-              {state.offers.length} total
+              {state.offers.length} OFFERS
             </span>
           </div>
 
@@ -285,65 +297,46 @@ export function LandingView({
         </div>
       </section>
 
-      {/* How It Works */}
+      {/* Protocol Rules */}
       <section style={{ marginTop: 24 }} aria-label="Platform Rules">
-        <div className="section-header">
-          <div>
-            <h2 className="section-title">Fair Exchange Protocol</h2>
-            <p className="section-subtitle">
-              Built-in guarantees enforced across every booking, cancellation, and
-              payout
-            </p>
-          </div>
-        </div>
-
         <div className="steps-flow">
           <div className="flow-card">
-            <div className="flow-num">1</div>
-            <h3 style={{ fontSize: '1.02rem', marginBottom: 6 }}>
-              10 Credits on Day One
+            <span className="flow-num">RULE 01</span>
+            <h3 style={{ fontSize: '1rem', marginBottom: 6 }}>
+              10 Starting Credits
             </h3>
-            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
-              Every member begins with 10 time credits. Balances always equal{' '}
-              <strong>10 + sum(ledger entries)</strong>.
+            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+              Every member begins with 10 credits. Balance always reconciles to{' '}
+              <strong className="mono">10 + sum(ledger)</strong>.
             </p>
           </div>
 
           <div className="flow-card">
-            <div className="flow-num">2</div>
-            <h3 style={{ fontSize: '1.02rem', marginBottom: 6 }}>
-              Clash-Free Booking Limits
+            <span className="flow-num">RULE 02</span>
+            <h3 style={{ fontSize: '1rem', marginBottom: 6 }}>
+              5 Booking Safeguards
             </h3>
-            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
-              Maximum 3 active bookings at once, no overlapping schedules, 1 learner
-              per slot, and no self-booking.
+            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+              Blocks low credits, taken/past slots, 3+ active bookings, time
+              overlaps, and self-booking.
             </p>
           </div>
 
           <div className="flow-card">
-            <div className="flow-num">3</div>
-            <h3 style={{ fontSize: '1.02rem', marginBottom: 6 }}>
-              2-Hour Refund &amp; Honest Payout
+            <span className="flow-num">RULE 03</span>
+            <h3 style={{ fontSize: '1rem', marginBottom: 6 }}>
+              2-Hour Refund &amp; Payout
             </h3>
-            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
-              Cancel ≥2h before start for 100% back, or &lt;2h for 50% rounded down.
-              Mentors earn credits only after completion.
+            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+              Cancel ≥2h for 100% back or &lt;2h for 50% rounded down. Mentors
+              earn on completion.
             </p>
           </div>
         </div>
       </section>
 
       {/* Dedicated Pages Directory */}
-      <section style={{ marginTop: 26 }} aria-label="Platform Modules">
-        <div className="section-header">
-          <div>
-            <h2 className="section-title">Navigate SkillSwap Pages</h2>
-            <p className="section-subtitle">
-              Each workspace module has its own dedicated page
-            </p>
-          </div>
-        </div>
-
+      <section style={{ marginTop: 24 }} aria-label="Platform Modules">
         <div className="bento-modules">
           <button
             type="button"
@@ -351,30 +344,19 @@ export function LandingView({
             onClick={() => onNavigate('marketplace')}
           >
             <div>
-              <div className="badges-row" style={{ marginBottom: 10 }}>
-                <span className="badge badge-primary">
-                  <Store size={13} /> {state.offers.length} Offers
-                </span>
-              </div>
-              <h3 style={{ fontSize: '1.05rem', marginBottom: 5 }}>
+              <span className="badge badge-primary mono" style={{ marginBottom: 8 }}>
+                <Store size={12} /> 02 · MARKETPLACE
+              </span>
+              <h3 style={{ fontSize: '1.02rem', marginBottom: 4 }}>
                 Skill Marketplace
               </h3>
-              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                Search by title or mentor, filter by category and level, sort, and
-                book open slots.
+              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                Filter by category &amp; level, search mentors, and reserve open
+                slots.
               </p>
             </div>
-            <span
-              style={{
-                fontSize: '0.84rem',
-                fontWeight: 700,
-                color: 'var(--primary-text)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-              }}
-            >
-              Open Marketplace <ArrowRight size={14} />
+            <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--primary-text)' }}>
+              OPEN →
             </span>
           </button>
 
@@ -384,32 +366,18 @@ export function LandingView({
             onClick={() => onNavigate('requests')}
           >
             <div>
-              <div className="badges-row" style={{ marginBottom: 10 }}>
-                <span className="badge badge-warning tabular">
-                  <Lightbulb size={13} />{' '}
-                  {state.skillRequests.filter((r) => r.status === 'Open').length}{' '}
-                  Open
-                </span>
-              </div>
-              <h3 style={{ fontSize: '1.05rem', marginBottom: 5 }}>
+              <span className="badge badge-warning mono" style={{ marginBottom: 8 }}>
+                <Lightbulb size={12} /> 03 · REQUESTS
+              </span>
+              <h3 style={{ fontSize: '1.02rem', marginBottom: 4 }}>
                 Skill Request Board
               </h3>
-              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                Post skills you want to learn or fulfill peer requests into real
-                Marketplace offers.
+              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                Post learning bounties or fulfill requests into open offers.
               </p>
             </div>
-            <span
-              style={{
-                fontSize: '0.84rem',
-                fontWeight: 700,
-                color: 'var(--primary-text)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-              }}
-            >
-              Open Request Board <ArrowRight size={14} />
+            <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--primary-text)' }}>
+              OPEN →
             </span>
           </button>
 
@@ -419,30 +387,18 @@ export function LandingView({
             onClick={() => onNavigate('wallet')}
           >
             <div>
-              <div className="badges-row" style={{ marginBottom: 10 }}>
-                <span className="badge badge-warning tabular">
-                  <Coins size={13} /> {balance} Credits
-                </span>
-              </div>
-              <h3 style={{ fontSize: '1.05rem', marginBottom: 5 }}>
+              <span className="badge badge-primary mono" style={{ marginBottom: 8 }}>
+                <Coins size={12} /> 04 · WALLET
+              </span>
+              <h3 style={{ fontSize: '1.02rem', marginBottom: 4 }}>
                 Credit Wallet
               </h3>
-              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                Inspect your time-credit card, balance trajectory chart, ledger,
-                and CSV/Print export.
+              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                Time-credit pass, balance trajectory chart, CSV &amp; print ledger.
               </p>
             </div>
-            <span
-              style={{
-                fontSize: '0.84rem',
-                fontWeight: 700,
-                color: 'var(--primary-text)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-              }}
-            >
-              Open Wallet <ArrowRight size={14} />
+            <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--primary-text)' }}>
+              OPEN →
             </span>
           </button>
 
@@ -452,28 +408,18 @@ export function LandingView({
             onClick={() => onNavigate('sessions')}
           >
             <div>
-              <div className="badges-row" style={{ marginBottom: 10 }}>
-                <span className="badge badge-primary tabular">
-                  <CalendarCheck2 size={13} /> {activeBookings} Active
-                </span>
-              </div>
-              <h3 style={{ fontSize: '1.05rem', marginBottom: 5 }}>My Sessions</h3>
-              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                View list or calendar, enter Live Session Rooms, cancel with the
-                2h rule, and rate.
+              <span className="badge badge-neutral mono" style={{ marginBottom: 8 }}>
+                <CalendarCheck2 size={12} /> 05 · SESSIONS
+              </span>
+              <h3 style={{ fontSize: '1.02rem', marginBottom: 4 }}>
+                Sessions &amp; Rooms
+              </h3>
+              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                Calendar, live peer session rooms, 2h refunds, and ratings.
               </p>
             </div>
-            <span
-              style={{
-                fontSize: '0.84rem',
-                fontWeight: 700,
-                color: 'var(--primary-text)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-              }}
-            >
-              Open My Sessions <ArrowRight size={14} />
+            <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--primary-text)' }}>
+              OPEN →
             </span>
           </button>
 
@@ -483,28 +429,18 @@ export function LandingView({
             onClick={() => onNavigate('mentor')}
           >
             <div>
-              <div className="badges-row" style={{ marginBottom: 10 }}>
-                <span className="badge badge-success">
-                  <Presentation size={13} /> Mentor Studio
-                </span>
-              </div>
-              <h3 style={{ fontSize: '1.05rem', marginBottom: 5 }}>Mentor Desk</h3>
-              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                Publish new offers with time slots and mark started sessions
-                Completed to earn credits.
+              <span className="badge badge-success mono" style={{ marginBottom: 8 }}>
+                <Presentation size={12} /> 06 · MENTOR DESK
+              </span>
+              <h3 style={{ fontSize: '1.02rem', marginBottom: 4 }}>
+                Mentor Studio
+              </h3>
+              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                Publish offers and mark started sessions Completed to earn.
               </p>
             </div>
-            <span
-              style={{
-                fontSize: '0.84rem',
-                fontWeight: 700,
-                color: 'var(--primary-text)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-              }}
-            >
-              Open Mentor Desk <ArrowRight size={14} />
+            <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--primary-text)' }}>
+              OPEN →
             </span>
           </button>
 
@@ -514,30 +450,18 @@ export function LandingView({
             onClick={() => onNavigate('leaderboard')}
           >
             <div>
-              <div className="badges-row" style={{ marginBottom: 10 }}>
-                <span className="badge badge-warning">
-                  <Award size={13} /> Top Mentors
-                </span>
-              </div>
-              <h3 style={{ fontSize: '1.05rem', marginBottom: 5 }}>
-                Mentor Leaderboard
+              <span className="badge badge-warning mono" style={{ marginBottom: 8 }}>
+                <Award size={12} /> 07 · MENTORS
+              </span>
+              <h3 style={{ fontSize: '1.02rem', marginBottom: 4 }}>
+                Top Mentors Podium
               </h3>
-              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                See top-rated peer mentors ranked by completed teaching sessions and
-                student reviews.
+              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                Ranked leaderboard by completed sessions &amp; star ratings.
               </p>
             </div>
-            <span
-              style={{
-                fontSize: '0.84rem',
-                fontWeight: 700,
-                color: 'var(--primary-text)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-              }}
-            >
-              View Leaderboard <ArrowRight size={14} />
+            <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--primary-text)' }}>
+              OPEN →
             </span>
           </button>
         </div>

@@ -38,10 +38,10 @@ interface PaletteCommand {
 }
 
 const THEME_LABELS: { id: ThemeId; label: string }[] = [
-  { id: 'obsidian-emerald', label: 'Obsidian Emerald (Dark)' },
-  { id: 'midnight-sapphire', label: 'Midnight Sapphire (Dark)' },
-  { id: 'royal-amethyst', label: 'Royal Amethyst (Dark)' },
-  { id: 'porcelain-light', label: 'Porcelain Editorial (Light)' },
+  { id: 'cyber-lime', label: 'Cyber Lime (Signature Dark)' },
+  { id: 'solaris-amber', label: 'Solaris Amber (Carbon Dark)' },
+  { id: 'nordic-cobalt', label: 'Nordic Cobalt (Deep Ink)' },
+  { id: 'editorial-paper', label: 'Editorial Paper (Warm Light)' },
 ];
 
 export function CommandPalette({

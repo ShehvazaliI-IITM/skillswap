@@ -88,10 +88,10 @@ const THEME_OPTIONS: {
   name: string;
   colors: [string, string];
 }[] = [
-  { id: 'obsidian-emerald', name: 'Obsidian Emerald', colors: ['#080b10', '#10b981'] },
-  { id: 'midnight-sapphire', name: 'Midnight Sapphire', colors: ['#050914', '#3b82f6'] },
-  { id: 'royal-amethyst', name: 'Royal Amethyst', colors: ['#0a0712', '#8b5cf6'] },
-  { id: 'porcelain-light', name: 'Porcelain Editorial', colors: ['#f5f7fb', '#0f766e'] },
+  { id: 'cyber-lime', name: 'Cyber Lime (Dark)', colors: ['#08090c', '#ccff00'] },
+  { id: 'solaris-amber', name: 'Solaris Amber (Dark)', colors: ['#0c0a09', '#ff6b2c'] },
+  { id: 'nordic-cobalt', name: 'Nordic Cobalt (Dark)', colors: ['#050914', '#22d3ee'] },
+  { id: 'editorial-paper', name: 'Editorial Paper (Light)', colors: ['#f3efe6', '#dc4726'] },
 ];
 
 const STATIC_ROUTES = [
@@ -118,29 +118,35 @@ function parseHashRoute(): PageRoute {
 
 const PAGE_META: Record<
   Exclude<PageRoute, 'home' | `session/${string}`>,
-  { title: string; subtitle: string }
+  { title: string; subtitle: string; code: string }
 > = {
   marketplace: {
+    code: '02 // MARKETPLACE',
     title: 'Skill Marketplace',
     subtitle: 'Browse peer-led offers, filter by level & category, and book open slots',
   },
   requests: {
+    code: '03 // REQUEST BOARD',
     title: 'Skill Request Board',
     subtitle: 'Post skills you want to learn or fulfill requests into open Marketplace offers',
   },
   wallet: {
+    code: '04 // CREDIT WALLET',
     title: 'Credit Wallet & Ledger',
-    subtitle: 'Your time-credit card, balance trajectory, and auditable history',
+    subtitle: 'Your time-credit pass, balance trajectory, and auditable history',
   },
   sessions: {
+    code: '05 // MY SESSIONS',
     title: 'My Learning Sessions',
     subtitle: 'Manage bookings, 2-hour cancellation refunds, session rooms, and reviews',
   },
   mentor: {
+    code: '06 // MENTOR DESK',
     title: 'Mentor Desk',
     subtitle: 'Create skill offers, manage time slots, and complete taught sessions',
   },
   leaderboard: {
+    code: '07 // LEADERBOARD',
     title: 'Top Mentors Leaderboard',
     subtitle: 'Celebrating top student mentors by completed swaps and ratings',
   },
@@ -585,15 +591,22 @@ export function App() {
     ? (route as Exclude<PageRoute, 'home' | `session/${string}`>)
     : null;
 
+  const breadcrumbCode = isSessionRoomRoute
+    ? `05 // ROOM ${sessionRoomId}`
+    : subpageKey
+    ? PAGE_META[subpageKey].code
+    : '01 // OVERVIEW';
+
   return (
-    <div>
+    <div className="app-shell">
       {showIntro && <IntroSplash onComplete={handleIntroComplete} />}
 
-      <header className="topbar">
-        <div className="container topbar-inner">
+      {/* Architectural Left Command Rail (Desktop) */}
+      <aside className="side-rail" aria-label="SkillSwap Navigation Rail">
+        <div>
           <button
             type="button"
-            className="brand"
+            className="rail-brand"
             onClick={() => navigate('home')}
           >
             <div className="brand-mark" aria-hidden="true">
@@ -601,83 +614,210 @@ export function App() {
             </div>
             <div>
               <div className="brand-title">{APP_CONFIG.appName}</div>
-              <div className="brand-sub">
-                Shehvaz&apos;s Edition · Roll {APP_CONFIG.rollNumber}
-              </div>
+              <div className="brand-sub">ROLL {APP_CONFIG.rollNumber}</div>
             </div>
           </button>
 
-          <nav className="top-nav-links" aria-label="Primary Pages">
+          <div className="rail-member-card" style={{ marginTop: 14 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 8,
+              }}
+            >
+              <span className="mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                ACTIVE MEMBER
+              </span>
+              <span className="mono" style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--primary-text)' }}>
+                {balance} CR
+              </span>
+            </div>
+
+            <div className="member-switcher">
+              <span
+                className="member-avatar"
+                style={{ backgroundColor: activeMember.avatarColor }}
+              >
+                {activeMember.avatarInitials}
+              </span>
+              <select
+                aria-label="Active Member Rail"
+                className="member-select"
+                value={activeMember.id}
+                onChange={(e) => handleSwitchMember(e.target.value)}
+              >
+                {state.members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({getMemberBalance(state, m.id)} cr)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                marginTop: 8,
+                fontSize: '0.74rem',
+                color: 'var(--text-muted)',
+              }}
+            >
+              <span>Bookings: {activeBookingsCount}/3</span>
+              <button
+                type="button"
+                onClick={() => setShowNewMember(true)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  padding: 0,
+                  cursor: 'pointer',
+                  color: 'var(--primary-text)',
+                  fontWeight: 700,
+                  fontSize: '0.74rem',
+                }}
+              >
+                + Join New
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <nav className="rail-nav" aria-label="Workspace Pages">
+          <button
+            type="button"
+            className={`rail-nav-btn ${route === 'home' ? 'active' : ''}`}
+            onClick={() => navigate('home')}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+              <Home size={16} />
+              <span>Overview</span>
+            </span>
+            <span className="rail-num">01</span>
+          </button>
+
+          <button
+            type="button"
+            className={`rail-nav-btn ${route === 'marketplace' ? 'active' : ''}`}
+            onClick={() => navigate('marketplace')}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+              <Store size={16} />
+              <span>Marketplace</span>
+            </span>
+            <span className="tab-count">{state.offers.length}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`rail-nav-btn ${route === 'requests' ? 'active' : ''}`}
+            onClick={() => navigate('requests')}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+              <Lightbulb size={16} />
+              <span>Requests</span>
+            </span>
+            <span className="tab-count">{openRequestsCount}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`rail-nav-btn ${route === 'wallet' ? 'active' : ''}`}
+            onClick={() => navigate('wallet')}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+              <Coins size={16} />
+              <span>Wallet</span>
+            </span>
+            <span className="tab-count">{balance}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`rail-nav-btn ${
+              route === 'sessions' || isSessionRoomRoute ? 'active' : ''
+            }`}
+            onClick={() => navigate('sessions')}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+              <CalendarCheck2 size={16} />
+              <span>My Sessions</span>
+            </span>
+            <span className="tab-count">{activeBookingsCount}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`rail-nav-btn ${route === 'mentor' ? 'active' : ''}`}
+            onClick={() => navigate('mentor')}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+              <Presentation size={16} />
+              <span>Mentor Desk</span>
+            </span>
+            <span className="tab-count">{mentorPendingCount}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`rail-nav-btn ${route === 'leaderboard' ? 'active' : ''}`}
+            onClick={() => navigate('leaderboard')}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+              <Award size={16} />
+              <span>Top Mentors</span>
+            </span>
+            <span className="rail-num">07</span>
+          </button>
+        </nav>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            style={{ width: '100%', justifyContent: 'space-between' }}
+            onClick={() => setShowAudit(true)}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <ShieldCheck size={14} /> Ledger Audit
+            </span>
+            <span className="mono" style={{ fontSize: '0.7rem', color: 'var(--success)' }}>
+              OK
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            style={{ width: '100%' }}
+            onClick={handleResetData}
+          >
+            <RotateCcw size={13} /> Restore Initial Data
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Workspace Canvas */}
+      <div className="workspace-main">
+        <header className="utility-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <button
               type="button"
-              className={`top-nav-link ${route === 'home' ? 'active' : ''}`}
+              className="mobile-brand-btn"
               onClick={() => navigate('home')}
             >
-              <Home size={15} />
-              Home
+              <span className="brand-mark" style={{ width: 32, height: 32, fontSize: 13 }}>
+                SS
+              </span>
             </button>
-
-            <button
-              type="button"
-              className={`top-nav-link ${route === 'marketplace' ? 'active' : ''}`}
-              onClick={() => navigate('marketplace')}
-            >
-              <Store size={15} />
-              Marketplace
-              <span className="tab-count tabular">{state.offers.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`top-nav-link ${route === 'requests' ? 'active' : ''}`}
-              onClick={() => navigate('requests')}
-            >
-              <Lightbulb size={15} />
-              Requests
-              <span className="tab-count tabular">{openRequestsCount}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`top-nav-link ${route === 'wallet' ? 'active' : ''}`}
-              onClick={() => navigate('wallet')}
-            >
-              <Coins size={15} />
-              Wallet
-              <span className="tab-count tabular">{balance}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`top-nav-link ${
-                route === 'sessions' || isSessionRoomRoute ? 'active' : ''
-              }`}
-              onClick={() => navigate('sessions')}
-            >
-              <CalendarCheck2 size={15} />
-              Sessions
-              <span className="tab-count tabular">{activeBookingsCount}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`top-nav-link ${route === 'mentor' ? 'active' : ''}`}
-              onClick={() => navigate('mentor')}
-            >
-              <Presentation size={15} />
-              Mentor
-              <span className="tab-count tabular">{mentorPendingCount}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`top-nav-link ${route === 'leaderboard' ? 'active' : ''}`}
-              onClick={() => navigate('leaderboard')}
-            >
-              <Award size={15} />
-              Mentors
-            </button>
-          </nav>
+            <div className="breadcrumb-chip">
+              <span>SHEHVAZ&apos;S SKILLSWAP</span>
+              <span>/</span>
+              <strong>{breadcrumbCode}</strong>
+            </div>
+          </div>
 
           <div className="topbar-controls">
             <button
@@ -827,12 +967,12 @@ export function App() {
 
             <button
               type="button"
-              className="wallet-pill tabular"
+              className="wallet-pill"
               onClick={() => navigate('wallet')}
               title="Open Credit Wallet"
             >
-              <Coins size={15} />
-              {balance} cr
+              <Coins size={14} />
+              {balance} CR
             </button>
 
             <div className="popover-wrap">
@@ -852,8 +992,9 @@ export function App() {
               {showThemes && (
                 <div className="theme-popover" role="region" aria-label="Theme Studio">
                   <div
+                    className="mono"
                     style={{
-                      fontSize: '0.76rem',
+                      fontSize: '0.7rem',
                       fontWeight: 700,
                       color: 'var(--text-muted)',
                       marginBottom: 6,
@@ -897,26 +1038,6 @@ export function App() {
             <button
               type="button"
               className="icon-btn"
-              onClick={() => setShowAudit(true)}
-              aria-label="Open ledger and rules audit"
-              title="Ledger & Rules Audit"
-            >
-              <ShieldCheck size={15} />
-            </button>
-
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={handleResetData}
-              title="Restore initial platform data"
-            >
-              <RotateCcw size={14} />
-              Reset
-            </button>
-
-            <button
-              type="button"
-              className="icon-btn"
               onClick={handleReplayIntro}
               aria-label="Replay welcome intro animation"
               title="Replay welcome intro"
@@ -934,130 +1055,123 @@ export function App() {
               {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
             </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="container">
-        {subpageKey && (
-          <div className="page-header-strip">
-            <div>
-              <div className="badges-row" style={{ marginBottom: 6 }}>
-                <span
-                  className="roll-badge"
-                  style={{ fontSize: '0.74rem', padding: '3px 10px' }}
-                >
-                  Roll No: {APP_CONFIG.rollNumber}
-                </span>
-                <span className="badge badge-neutral">
-                  Active: {activeMember.name}
-                </span>
+        <main className="workspace-content">
+          {subpageKey && (
+            <div className="page-header-strip">
+              <div>
+                <div className="badges-row" style={{ marginBottom: 6 }}>
+                  <span className="roll-badge">
+                    ROLL NO: {APP_CONFIG.rollNumber}
+                  </span>
+                  <span className="badge badge-neutral">
+                    Active: {activeMember.name}
+                  </span>
+                </div>
+                <h1 style={{ fontSize: '1.45rem', fontWeight: 700 }}>
+                  {PAGE_META[subpageKey].title}
+                </h1>
+                <p className="section-subtitle">
+                  {PAGE_META[subpageKey].subtitle}
+                </p>
               </div>
-              <h1 style={{ fontSize: '1.45rem', fontWeight: 800 }}>
-                {PAGE_META[subpageKey].title}
-              </h1>
-              <p className="section-subtitle">
-                {PAGE_META[subpageKey].subtitle}
-              </p>
+
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => navigate('home')}
+              >
+                <ArrowLeft size={15} />
+                Back to Home
+              </button>
             </div>
+          )}
 
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => navigate('home')}
-            >
-              <ArrowLeft size={15} />
-              Back to Home
-            </button>
-          </div>
-        )}
-
-        {/* Global Feedback Banner */}
-        {banner && (
-          <div className={`alert alert-${banner.kind}`} role="status">
-            <div className="alert-body">
-              {banner.kind === 'success' ? (
-                <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-              ) : banner.kind === 'error' ? (
-                <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-              ) : (
-                <BookOpen size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-              )}
-              <span>{banner.text}</span>
+          {banner && (
+            <div className={`alert alert-${banner.kind}`} role="status">
+              <div className="alert-body">
+                {banner.kind === 'success' ? (
+                  <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+                ) : banner.kind === 'error' ? (
+                  <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+                ) : (
+                  <BookOpen size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+                )}
+                <span>{banner.text}</span>
+              </div>
+              <button
+                type="button"
+                className="alert-close"
+                onClick={() => setBanner(null)}
+                aria-label="Dismiss notification"
+              >
+                <X size={16} />
+              </button>
             </div>
-            <button
-              type="button"
-              className="alert-close"
-              onClick={() => setBanner(null)}
-              aria-label="Dismiss notification"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        )}
+          )}
 
-        {/* Routed Page Content */}
-        {route === 'home' && (
-          <LandingView
-            state={state}
-            now={now}
-            onNavigate={navigate}
-            onReplayIntro={handleReplayIntro}
-          />
-        )}
-
-        {route === 'marketplace' && (
-          <div className="page-transition">
-            <MarketplaceView
+          {route === 'home' && (
+            <LandingView
               state={state}
               now={now}
-              onSelectOfferToBook={(offer) => setSelectedOfferId(offer.id)}
-              onInspectOffer={(offer) => setInspectOfferId(offer.id)}
-              onToggleBookmark={handleToggleBookmark}
-              onAttemptSelfBooking={handleAttemptSelfBooking}
+              onNavigate={navigate}
+              onReplayIntro={handleReplayIntro}
             />
-          </div>
-        )}
+          )}
 
-        {route === 'requests' && (
-          <RequestsView
-            state={state}
-            now={now}
-            onCreateRequest={handleCreateRequest}
-            onFulfillRequest={handleFulfillRequest}
-            onGoToMarketplace={() => navigate('marketplace')}
-          />
-        )}
+          {route === 'marketplace' && (
+            <div className="page-transition">
+              <MarketplaceView
+                state={state}
+                now={now}
+                onSelectOfferToBook={(offer) => setSelectedOfferId(offer.id)}
+                onInspectOffer={(offer) => setInspectOfferId(offer.id)}
+                onToggleBookmark={handleToggleBookmark}
+                onAttemptSelfBooking={handleAttemptSelfBooking}
+              />
+            </div>
+          )}
 
-        {route === 'wallet' && <WalletView state={state} />}
-
-        {route === 'sessions' && (
-          <div className="page-transition">
-            <MySessionsView
+          {route === 'requests' && (
+            <RequestsView
               state={state}
               now={now}
-              onCancelBooking={handleCancelBooking}
-              onRateBooking={handleRateBooking}
-              onOpenRoom={(id) => navigate(`session/${id}`)}
+              onCreateRequest={handleCreateRequest}
+              onFulfillRequest={handleFulfillRequest}
+              onGoToMarketplace={() => navigate('marketplace')}
             />
-          </div>
-        )}
+          )}
 
-        {route === 'mentor' && (
-          <div className="page-transition">
-            <MentorDeskView
-              state={state}
-              now={now}
-              onCreateOffer={handleCreateOffer}
-              onCompleteBooking={handleCompleteBooking}
-              onOpenRoom={(id) => navigate(`session/${id}`)}
-            />
-          </div>
-        )}
+          {route === 'wallet' && <WalletView state={state} />}
 
-        {route === 'leaderboard' && <LeaderboardView state={state} />}
+          {route === 'sessions' && (
+            <div className="page-transition">
+              <MySessionsView
+                state={state}
+                now={now}
+                onCancelBooking={handleCancelBooking}
+                onRateBooking={handleRateBooking}
+                onOpenRoom={(id) => navigate(`session/${id}`)}
+              />
+            </div>
+          )}
 
-        {isSessionRoomRoute && (
-          <div style={{ marginTop: 22 }}>
+          {route === 'mentor' && (
+            <div className="page-transition">
+              <MentorDeskView
+                state={state}
+                now={now}
+                onCreateOffer={handleCreateOffer}
+                onCompleteBooking={handleCompleteBooking}
+                onOpenRoom={(id) => navigate(`session/${id}`)}
+              />
+            </div>
+          )}
+
+          {route === 'leaderboard' && <LeaderboardView state={state} />}
+
+          {isSessionRoomRoute && (
             <SessionRoomView
               state={state}
               bookingId={sessionRoomId}
@@ -1071,43 +1185,43 @@ export function App() {
               onCompleteBooking={handleCompleteBooking}
               onRateBooking={handleRateBooking}
             />
-          </div>
-        )}
+          )}
 
-        <footer className="footer">
-          <span>
-            <strong>Shehvaz&apos;s SkillSwap</strong> · Created by{' '}
-            <strong>{APP_CONFIG.studentName}</strong> · Roll No:{' '}
-            <strong>{APP_CONFIG.rollNumber}</strong>
-          </span>
-          <span
-            style={{
-              display: 'flex',
-              gap: 12,
-              alignItems: 'center',
-              flexWrap: 'wrap',
-            }}
-          >
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setShowCmd(true)}
+          <footer className="footer">
+            <span>
+              <strong>Shehvaz&apos;s SkillSwap</strong> · Created by{' '}
+              <strong>{APP_CONFIG.studentName}</strong> · Roll No:{' '}
+              <strong className="mono">{APP_CONFIG.rollNumber}</strong>
+            </span>
+            <span
+              style={{
+                display: 'flex',
+                gap: 10,
+                alignItems: 'center',
+                flexWrap: 'wrap',
+              }}
             >
-              <Command size={13} />
-              Quick Jump (⌘K)
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setShowAudit(true)}
-            >
-              <ShieldCheck size={14} />
-              System Ledger Audit
-            </button>
-            <span>Persisted in Local Storage</span>
-          </span>
-        </footer>
-      </main>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setShowCmd(true)}
+              >
+                <Command size={13} />
+                Quick Jump (⌘K)
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setShowAudit(true)}
+              >
+                <ShieldCheck size={14} />
+                System Ledger Audit
+              </button>
+              <span>Persisted in Local Storage</span>
+            </span>
+          </footer>
+        </main>
+      </div>
 
       {/* Mobile Bottom Navigation */}
       <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">

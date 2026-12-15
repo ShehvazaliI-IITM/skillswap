@@ -4,10 +4,10 @@ import type { AppState, ThemeId } from '../types';
 
 const SOUND_KEY = 'skillswap_sound_enabled_v1';
 const VALID_THEMES: ThemeId[] = [
-  'obsidian-emerald',
-  'midnight-sapphire',
-  'royal-amethyst',
-  'porcelain-light',
+  'cyber-lime',
+  'solaris-amber',
+  'nordic-cobalt',
+  'editorial-paper',
 ];
 
 export function loadAppState(): AppState {
@@ -91,12 +91,11 @@ export function loadThemeId(): ThemeId {
     if (saved && (VALID_THEMES as string[]).includes(saved)) {
       return saved as ThemeId;
     }
-    if (saved === 'light') return 'porcelain-light';
-    if (saved === 'dark') return 'obsidian-emerald';
+    if (saved === 'porcelain-light' || saved === 'light') return 'editorial-paper';
   } catch {
     // ignore
   }
-  return 'obsidian-emerald';
+  return 'cyber-lime';
 }
 
 export function saveThemeId(theme: ThemeId): void {

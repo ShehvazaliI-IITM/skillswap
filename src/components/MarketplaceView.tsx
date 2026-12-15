@@ -374,6 +374,9 @@ export function MarketplaceView({
                       }}
                     >
                       <div className="badges-row">
+                        <span className="badge badge-neutral mono">
+                          {offer.id}
+                        </span>
                         <span className="badge badge-primary">
                           {offer.category}
                         </span>
@@ -381,7 +384,7 @@ export function MarketplaceView({
                           {offer.level}
                         </span>
                         <span className="badge badge-neutral">
-                          <Clock size={12} /> {offer.durationMinutes} min
+                          <Clock size={12} /> {offer.durationMinutes}m
                         </span>
                         {isOwnOffer && (
                           <span className="badge badge-warning">
@@ -475,20 +478,32 @@ export function MarketplaceView({
                         </div>
                         <div
                           style={{
-                            fontSize: '0.78rem',
-                            marginTop: 2,
+                            fontSize: '0.76rem',
+                            marginTop: 4,
                             color: isFullyBooked
                               ? 'var(--danger-text)'
                               : 'var(--success-text)',
                             fontWeight: 600,
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 4,
+                            gap: 6,
                           }}
                         >
-                          <Users size={13} />
+                          <span className="slot-dots" aria-hidden="true">
+                            {offer.slots.slice(0, 5).map((s) => {
+                              const open =
+                                s.bookedByBookingId === null && s.startTime > now;
+                              return (
+                                <span
+                                  key={s.id}
+                                  className={`slot-dot ${open ? 'open' : 'taken'}`}
+                                />
+                              );
+                            })}
+                          </span>
+                          <Users size={12} />
                           {isFullyBooked
-                            ? 'Fully Booked (0 open slots)'
+                            ? 'Fully Booked (0 open)'
                             : `${stats.openSlotsCount} open slot${
                                 stats.openSlotsCount === 1 ? '' : 's'
                               }`}
