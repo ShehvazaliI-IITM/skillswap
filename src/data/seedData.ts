@@ -1172,6 +1172,9 @@ export function createSeedState(baseNow: number = Date.now()): AppState {
     bookmarks: {
       'mem-aarav': ['OFF-6', 'OFF-12'],
     },
+    waitlists: {
+      'OFF-4': ['mem-aarav'],
+    },
     nextBookingSeq: 1013,
     nextOfferSeq: 15,
     nextLedgerSeq: 18,

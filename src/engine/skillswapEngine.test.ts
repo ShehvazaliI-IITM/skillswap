@@ -7,13 +7,19 @@ import {
   createMember,
   createOffer,
   createSkillRequest,
+  findOverlappingBooking,
   fulfillSkillRequest,
   getActiveBookingsCount,
+  getMemberAchievements,
   getMemberBalance,
+  getMentorEscrowCredits,
   getOfferStats,
+  getSkillTracksProgress,
   rateBooking,
+  runSystemInvariants,
   sendSessionMessage,
   toggleBookmark,
+  toggleWaitlist,
   updateSessionNotes,
 } from './skillswapEngine';
 
@@ -398,5 +404,54 @@ describe('SkillSwap core business engine', () => {
       (r) => r.id === reqRes.request.id
     );
     expect(updatedReq?.status).toBe('Fulfilled');
+  });
+
+  it('supports waitlist alerts on slot reopening, escrow tracking, clash detection, skill tracks, badges, and invariants', () => {
+    const now = Date.UTC(2026, 11, 15, 10, 0, 0);
+    const state = createSeedState(now);
+
+    // Aarav is waitlisted on OFF-4 (booked by Daniel SS-1004 & Leo SS-1009)
+    expect(state.waitlists['OFF-4']).toContain('mem-aarav');
+    const toggleOff = toggleWaitlist(state, { memberId: 'mem-elena', offerId: 'OFF-4' });
+    expect(toggleOff.ok).toBe(true);
+    if (!toggleOff.ok) return;
+    expect(toggleOff.joined).toBe(true);
+
+    // Cancel SS-1004 (Daniel) -> should notify Aarav & Elena on waitlist!
+    const cancelled = cancelBooking(
+      toggleOff.state,
+      { memberId: 'mem-daniel', bookingId: 'SS-1004' },
+      now
+    );
+    expect(cancelled.ok).toBe(true);
+    if (!cancelled.ok) return;
+    expect(
+      cancelled.state.notifications.some(
+        (n) =>
+          n.recipientId === 'mem-aarav' &&
+          n.title.includes('Waitlist Alert')
+      )
+    ).toBe(true);
+
+    // Mentor Escrow Credits for Sofia (SS-1002 = 3 cr, SS-1007 = 3 cr, SS-1009 = 1 cr -> 7 cr)
+    expect(getMentorEscrowCredits(cancelled.state, 'mem-sofia')).toBe(7);
+
+    // Proactive overlap detection for Maya (SS-1002 starts now + 5h)
+    const overlap = findOverlappingBooking(
+      cancelled.state,
+      'mem-maya',
+      now + 5 * HOUR,
+      now + 6 * HOUR
+    );
+    expect(overlap?.id).toBe('SS-1002');
+
+    // Skill tracks & achievements & invariants
+    const tracks = getSkillTracksProgress(cancelled.state, 'mem-leo');
+    expect(tracks.length).toBeGreaterThanOrEqual(4);
+    const badges = getMemberAchievements(cancelled.state, 'mem-sofia');
+    expect(badges.some((b) => b.id === 'ach-five-star' && b.unlocked)).toBe(true);
+
+    const invariants = runSystemInvariants(cancelled.state);
+    expect(invariants.every((inv) => inv.passed)).toBe(true);
   });
 });

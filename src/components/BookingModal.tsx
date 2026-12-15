@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { APP_CONFIG } from '../config';
 import {
+  findOverlappingBooking,
   getActiveBookingsCount,
   getMemberBalance,
   getMemberById,
@@ -210,6 +211,15 @@ export function BookingModal({
                 const isPast = slot.startTime <= now;
                 const isUnavailable = isTaken || isPast;
                 const isSelected = selectedSlotId === slot.id;
+                const conflict =
+                  !isUnavailable
+                    ? findOverlappingBooking(
+                        state,
+                        state.activeMemberId,
+                        slot.startTime,
+                        slot.endTime
+                      )
+                    : undefined;
 
                 return (
                   <button
@@ -251,6 +261,10 @@ export function BookingModal({
                       <span className="badge badge-danger">Taken</span>
                     ) : isPast ? (
                       <span className="badge badge-neutral">Past</span>
+                    ) : conflict ? (
+                      <span className="badge badge-warning">
+                        Overlaps {conflict.id}
+                      </span>
                     ) : (
                       <span className="badge badge-success">Available</span>
                     )}

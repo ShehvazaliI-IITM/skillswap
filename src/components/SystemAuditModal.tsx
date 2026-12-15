@@ -3,6 +3,7 @@ import { APP_CONFIG } from '../config';
 import {
   getActiveBookingsCount,
   getMemberBalance,
+  runSystemInvariants,
 } from '../engine/skillswapEngine';
 import type { AppState } from '../types';
 
@@ -12,6 +13,9 @@ interface SystemAuditModalProps {
 }
 
 export function SystemAuditModal({ state, onClose }: SystemAuditModalProps) {
+  const invariants = runSystemInvariants(state);
+  const passedInvariants = invariants.filter((i) => i.passed).length;
+
   const memberChecks = state.members.map((member) => {
     const ledgerSum = state.ledger
       .filter((e) => e.memberId === member.id)
@@ -29,7 +33,9 @@ export function SystemAuditModal({ state, onClose }: SystemAuditModalProps) {
     };
   });
 
-  const allReconciled = memberChecks.every((c) => c.reconciled);
+  const allReconciled =
+    memberChecks.every((c) => c.reconciled) &&
+    passedInvariants === invariants.length;
 
   return (
     <div
@@ -38,23 +44,23 @@ export function SystemAuditModal({ state, onClose }: SystemAuditModalProps) {
       aria-modal="true"
       aria-labelledby="audit-modal-title"
     >
-      <div className="modal" style={{ maxWidth: 640 }}>
+      <div className="modal" style={{ maxWidth: 660 }}>
         <div className="modal-header">
           <div>
             <div className="badges-row" style={{ marginBottom: 6 }}>
               <span className="badge badge-success">
                 <ShieldCheck size={13} />
                 {allReconciled
-                  ? `${memberChecks.length}/${memberChecks.length} Wallets Reconciled`
-                  : 'Reconciliation Warning'}
+                  ? `${passedInvariants}/${invariants.length} Invariants Passing · ${memberChecks.length}/${memberChecks.length} Wallets OK`
+                  : 'Audit Warning'}
               </span>
             </div>
             <h2 id="audit-modal-title" className="section-title">
-              Live Ledger &amp; Rules Audit
+              Live Ledger &amp; Invariant Audit
             </h2>
             <p className="section-subtitle">
-              Real-time verification of SkillSwap accounting integrity &amp;
-              constraints
+              Real-time verification of SkillSwap accounting &amp; constraint
+              invariants
             </p>
           </div>
           <button
@@ -67,7 +73,48 @@ export function SystemAuditModal({ state, onClose }: SystemAuditModalProps) {
           </button>
         </div>
 
-        <div className="table-wrap" style={{ marginBottom: 16 }}>
+        {/* Live Invariant Assertions */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+            gap: 8,
+            marginBottom: 16,
+          }}
+        >
+          {invariants.map((inv) => (
+            <div
+              key={inv.id}
+              style={{
+                padding: '9px 12px',
+                borderRadius: 'var(--radius-sm)',
+                background: 'var(--surface-alt)',
+                border: '1px solid var(--border)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 8,
+                fontSize: '0.8rem',
+              }}
+            >
+              <div>
+                <div style={{ fontWeight: 700 }}>{inv.label}</div>
+                <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+                  {inv.detail}
+                </div>
+              </div>
+              <span
+                className={`badge ${
+                  inv.passed ? 'badge-success' : 'badge-danger'
+                }`}
+              >
+                {inv.passed ? 'PASS' : 'FAIL'}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <div className="table-wrap">
           <table>
             <thead>
               <tr>
@@ -102,27 +149,6 @@ export function SystemAuditModal({ state, onClose }: SystemAuditModalProps) {
               ))}
             </tbody>
           </table>
-        </div>
-
-        <div
-          style={{
-            padding: 14,
-            borderRadius: 'var(--radius-md)',
-            background: 'var(--surface-alt)',
-            border: '1px solid var(--border)',
-            fontSize: '0.84rem',
-          }}
-        >
-          <div style={{ fontWeight: 700, marginBottom: 6 }}>
-            Enforced Platform Rules
-          </div>
-          <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--text-secondary)' }}>
-            <li>10 starting credits for every new member; cost 1–5 per session.</li>
-            <li>5 booking blocks: credits, taken/past slot, max 3 active, overlap, self-booking.</li>
-            <li>2-hour refund rule: 100% if ≥2h before start; Math.floor(50%) if &lt;2h.</li>
-            <li>Mentor payout occurs only upon marking a started Booked session Completed.</li>
-            <li>Single 1–5 star rating per Completed session updates offer average live.</li>
-          </ul>
         </div>
       </div>
     </div>

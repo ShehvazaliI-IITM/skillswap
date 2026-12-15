@@ -40,10 +40,15 @@ export function MySessionsView({
   }, [myBookings, statusFilter]);
 
   const upcomingBooked = useMemo(() => {
-    return myBookings
-      .filter((b) => b.status === 'Booked')
+    return state.bookings
+      .filter(
+        (b) =>
+          b.status === 'Booked' &&
+          (b.learnerId === state.activeMemberId ||
+            b.mentorId === state.activeMemberId)
+      )
       .sort((a, b) => a.startTime - b.startTime);
-  }, [myBookings]);
+  }, [state.bookings, state.activeMemberId]);
 
   const groupedByDay = useMemo(() => {
     const groups = new Map<string, typeof upcomingBooked>();
@@ -136,26 +141,64 @@ export function MySessionsView({
                 <div key={dayLabel} className="calendar-day">
                   <div className="calendar-day-title">{dayLabel}</div>
                   {items.map((b) => {
-                    const mentor = getMemberById(state, b.mentorId);
+                    const isMentoring = b.mentorId === state.activeMemberId;
+                    const peer = getMemberById(
+                      state,
+                      isMentoring ? b.learnerId : b.mentorId
+                    );
                     return (
-                      <div key={b.id} className="calendar-event">
+                      <div
+                        key={b.id}
+                        className="calendar-event"
+                        style={{
+                          borderLeftColor: isMentoring
+                            ? 'var(--gold)'
+                            : 'var(--primary)',
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            gap: 6,
+                            fontSize: '0.7rem',
+                            fontWeight: 700,
+                            marginBottom: 3,
+                            color: isMentoring
+                              ? 'var(--gold-text)'
+                              : 'var(--primary-text)',
+                          }}
+                        >
+                          <span>{isMentoring ? 'MENTORING' : 'LEARNING'}</span>
+                          <span className="mono">{b.id}</span>
+                        </div>
                         <div style={{ fontWeight: 700 }}>{b.skillTitle}</div>
                         <div style={{ color: 'var(--text-muted)', marginTop: 2 }}>
                           {new Intl.DateTimeFormat(undefined, {
                             hour: 'numeric',
                             minute: '2-digit',
                           }).format(new Date(b.startTime))}{' '}
-                          · {b.durationMinutes}m · {mentor?.name}
+                          · {b.durationMinutes}m · {peer?.name}
                         </div>
                         <div
                           style={{
-                            marginTop: 4,
-                            fontSize: '0.75rem',
-                            fontWeight: 600,
-                            color: 'var(--primary-text)',
+                            marginTop: 6,
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
                           }}
                         >
-                          {b.id} · {formatRelativeTime(b.startTime, now)}
+                          <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+                            {formatRelativeTime(b.startTime, now)}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            style={{ padding: '2px 8px', fontSize: '0.72rem' }}
+                            onClick={() => onOpenRoom(b.id)}
+                          >
+                            Room
+                          </button>
                         </div>
                       </div>
                     );

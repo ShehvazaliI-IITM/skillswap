@@ -145,6 +145,20 @@ export function hasTimeOverlap(
   return aStart < bEnd && bStart < aEnd;
 }
 
+export function findOverlappingBooking(
+  state: AppState,
+  memberId: string,
+  startTime: number,
+  endTime: number
+): Booking | undefined {
+  return state.bookings.find(
+    (b) =>
+      b.status === 'Booked' &&
+      (b.learnerId === memberId || b.mentorId === memberId) &&
+      hasTimeOverlap(b.startTime, b.endTime, startTime, endTime)
+  );
+}
+
 export function previewCancellationRefund(
   booking: Pick<Booking, 'startTime' | 'creditCost'>,
   now: number = Date.now()
@@ -222,11 +236,11 @@ export function bookSession(
   }
 
   // 5. Overlapping session check
-  const conflictingBooking = state.bookings.find(
-    (b) =>
-      b.status === 'Booked' &&
-      (b.learnerId === input.learnerId || b.mentorId === input.learnerId) &&
-      hasTimeOverlap(b.startTime, b.endTime, slot.startTime, slot.endTime)
+  const conflictingBooking = findOverlappingBooking(
+    state,
+    input.learnerId,
+    slot.startTime,
+    slot.endTime
   );
   if (conflictingBooking) {
     const roleLabel =
@@ -290,11 +304,20 @@ export function bookSession(
     targetRoute: 'mentor',
   });
 
+  const existingWaitlist = state.waitlists[offer.id] ?? [];
+  const nextWaitlists = existingWaitlist.includes(input.learnerId)
+    ? {
+        ...state.waitlists,
+        [offer.id]: existingWaitlist.filter((id) => id !== input.learnerId),
+      }
+    : state.waitlists;
+
   const nextState: AppState = {
     ...state,
     offers: nextOffers,
     bookings: [newBooking, ...state.bookings],
     ledger: [...state.ledger, newLedgerEntry],
+    waitlists: nextWaitlists,
     ...notifUpdate,
     nextBookingSeq: state.nextBookingSeq + 1,
     nextLedgerSeq: state.nextLedgerSeq + 1,
@@ -379,7 +402,7 @@ export function cancelBooking(
       : `50% refund (< ${APP_CONFIG.cancellationFullRefundHours}h before start, rounded down)`,
   };
 
-  const notifUpdate = appendNotification(state, {
+  let notifAcc = appendNotification(state, {
     recipientId: booking.mentorId,
     title: 'Booking Cancelled',
     body: `${learner?.name ?? 'Learner'} cancelled ${booking.id} ("${booking.skillTitle}"). Slot reopened.`,
@@ -387,12 +410,28 @@ export function cancelBooking(
     targetRoute: 'mentor',
   });
 
+  const waitlistedMembers = (state.waitlists[booking.offerId] ?? []).filter(
+    (id) => id !== booking.learnerId
+  );
+  for (const recipientId of waitlistedMembers) {
+    notifAcc = appendNotification(
+      { ...state, ...notifAcc },
+      {
+        recipientId,
+        title: 'Waitlist Alert: Slot Reopened!',
+        body: `A slot just reopened on "${booking.skillTitle}" (${booking.creditCost} cr). Book before it fills!`,
+        timestamp: now,
+        targetRoute: 'marketplace',
+      }
+    );
+  }
+
   const nextState: AppState = {
     ...state,
     offers: nextOffers,
     bookings: nextBookings,
     ledger: [...state.ledger, refundEntry],
-    ...notifUpdate,
+    ...notifAcc,
     nextLedgerSeq: state.nextLedgerSeq + 1,
   };
 
@@ -1163,4 +1202,304 @@ export function getMentorLeaderboard(state: AppState): MentorLeaderboardRow[] {
         (b.averageRating ?? 0) - (a.averageRating ?? 0) ||
         b.creditsEarned - a.creditsEarned
     );
+}
+
+export function toggleWaitlist(
+  state: AppState,
+  input: { memberId: string; offerId: string }
+): ActionResult<{ joined: boolean }> {
+  const offer = state.offers.find((o) => o.id === input.offerId);
+  if (!offer) {
+    return { ok: false, error: 'Skill offer not found.' };
+  }
+  if (offer.mentorId === input.memberId) {
+    return {
+      ok: false,
+      error: 'Blocked: You cannot join the waitlist for your own offer.',
+    };
+  }
+  const current = state.waitlists[offer.id] ?? [];
+  const exists = current.includes(input.memberId);
+  const nextList = exists
+    ? current.filter((id) => id !== input.memberId)
+    : [...current, input.memberId];
+
+  return {
+    ok: true,
+    joined: !exists,
+    state: {
+      ...state,
+      waitlists: {
+        ...state.waitlists,
+        [offer.id]: nextList,
+      },
+    },
+    message: exists
+      ? `Removed from waitlist for "${offer.title}".`
+      : `Joined waitlist for "${offer.title}". You'll be notified immediately if a slot reopens!`,
+  };
+}
+
+export function getMentorEscrowCredits(state: AppState, mentorId: string): number {
+  return state.bookings
+    .filter((b) => b.mentorId === mentorId && b.status === 'Booked')
+    .reduce((sum, b) => sum + b.creditCost, 0);
+}
+
+export interface SkillTrackDefinition {
+  id: string;
+  title: string;
+  subtitle: string;
+  offerIds: string[];
+}
+
+export const SKILL_TRACKS: SkillTrackDefinition[] = [
+  {
+    id: 'trk-fullstack',
+    title: 'Full-Stack Engineering Track',
+    subtitle: 'Version control, React state architecture, and SQL optimization',
+    offerIds: ['OFF-9', 'OFF-1', 'OFF-10'],
+  },
+  {
+    id: 'trk-data',
+    title: 'Data & Quantitative Track',
+    subtitle: 'Python data wrangling, financial modeling, and Bayesian inference',
+    offerIds: ['OFF-7', 'OFF-13', 'OFF-8'],
+  },
+  {
+    id: 'trk-product',
+    title: 'Product Design & Career Track',
+    subtitle: 'UX storytelling, Figma design systems, and technical interviews',
+    offerIds: ['OFF-12', 'OFF-6', 'OFF-2'],
+  },
+  {
+    id: 'trk-studio',
+    title: 'Communication & Studio Track',
+    subtitle: 'Resume polish, conversational Spanish, and acoustic fingerpicking',
+    offerIds: ['OFF-3', 'OFF-4', 'OFF-5'],
+  },
+];
+
+export interface SkillTrackProgress {
+  track: SkillTrackDefinition;
+  steps: {
+    offer: SkillOffer;
+    status: 'Completed' | 'Booked' | 'Available';
+  }[];
+  completedCount: number;
+  bookedCount: number;
+  percent: number;
+}
+
+export function getSkillTracksProgress(
+  state: AppState,
+  memberId: string
+): SkillTrackProgress[] {
+  return SKILL_TRACKS.map((track) => {
+    const steps = track.offerIds
+      .map((id) => state.offers.find((o) => o.id === id))
+      .filter((o): o is SkillOffer => Boolean(o))
+      .map((offer) => {
+        const hasCompleted = state.bookings.some(
+          (b) =>
+            b.learnerId === memberId &&
+            b.offerId === offer.id &&
+            b.status === 'Completed'
+        );
+        const hasBooked = state.bookings.some(
+          (b) =>
+            b.learnerId === memberId &&
+            b.offerId === offer.id &&
+            b.status === 'Booked'
+        );
+        const status: 'Completed' | 'Booked' | 'Available' = hasCompleted
+          ? 'Completed'
+          : hasBooked
+          ? 'Booked'
+          : 'Available';
+        return { offer, status };
+      });
+
+    const completedCount = steps.filter((s) => s.status === 'Completed').length;
+    const bookedCount = steps.filter((s) => s.status === 'Booked').length;
+    const percent =
+      steps.length > 0
+        ? Math.round(((completedCount + bookedCount * 0.5) / steps.length) * 100)
+        : 0;
+
+    return {
+      track,
+      steps,
+      completedCount,
+      bookedCount,
+      percent,
+    };
+  });
+}
+
+export interface AchievementBadge {
+  id: string;
+  title: string;
+  description: string;
+  unlocked: boolean;
+  progressLabel: string;
+}
+
+export function getMemberAchievements(
+  state: AppState,
+  memberId: string
+): AchievementBadge[] {
+  const learnedCompleted = state.bookings.filter(
+    (b) => b.learnerId === memberId && b.status === 'Completed'
+  );
+  const taughtCompleted = state.bookings.filter(
+    (b) => b.mentorId === memberId && b.status === 'Completed'
+  );
+  const publishedOffers = state.offers.filter((o) => o.mentorId === memberId);
+  const fiveStarCount = taughtCompleted.filter((b) => b.rating === 5).length;
+  const creditsEarned = taughtCompleted.reduce((s, b) => s + b.creditCost, 0);
+  const learnerBookings = state.bookings.filter((b) => b.learnerId === memberId);
+  const cancellations = learnerBookings.filter((b) => b.status === 'Cancelled').length;
+  const categoriesTouched = new Set(learnerBookings.map((b) => b.category)).size;
+
+  return [
+    {
+      id: 'ach-first-swap',
+      title: 'First Swap Complete',
+      description: 'Completed at least 1 learning or mentoring session.',
+      unlocked: learnedCompleted.length + taughtCompleted.length >= 1,
+      progressLabel: `${learnedCompleted.length + taughtCompleted.length}/1 swaps`,
+    },
+    {
+      id: 'ach-mentor-pioneer',
+      title: 'Mentor Pioneer',
+      description: 'Published at least 1 skill offer for peers.',
+      unlocked: publishedOffers.length >= 1,
+      progressLabel: `${publishedOffers.length}/1 offers`,
+    },
+    {
+      id: 'ach-five-star',
+      title: '5-Star Educator',
+      description: 'Received a perfect 5/5 rating from a learner.',
+      unlocked: fiveStarCount >= 1,
+      progressLabel: `${fiveStarCount}/1 five-star`,
+    },
+    {
+      id: 'ach-earner',
+      title: 'Time-Credit Earner',
+      description: 'Earned at least 3 credits by completing mentoring sessions.',
+      unlocked: creditsEarned >= 3,
+      progressLabel: `${creditsEarned}/3 credits`,
+    },
+    {
+      id: 'ach-reliable',
+      title: 'Zero-Cancel Streak',
+      description: 'Booked 2+ sessions with zero cancellations.',
+      unlocked: learnerBookings.length >= 2 && cancellations === 0,
+      progressLabel: `${learnerBookings.length} booked · ${cancellations} cancelled`,
+    },
+    {
+      id: 'ach-polymath',
+      title: 'Campus Polymath',
+      description: 'Explored 2 or more distinct skill categories as a learner.',
+      unlocked: categoriesTouched >= 2,
+      progressLabel: `${categoriesTouched}/2 categories`,
+    },
+  ];
+}
+
+export interface InvariantCheck {
+  id: string;
+  label: string;
+  passed: boolean;
+  detail: string;
+}
+
+export function runSystemInvariants(state: AppState): InvariantCheck[] {
+  const walletParity = state.members.every((m) => {
+    const sum = state.ledger
+      .filter((e) => e.memberId === m.id)
+      .reduce((acc, e) => acc + e.amount, 0);
+    return getMemberBalance(state, m.id) === m.startingCredits + sum;
+  });
+
+  const bookedSlots = state.bookings
+    .filter((b) => b.status === 'Booked')
+    .map((b) => b.slotId);
+  const noDoubleBookings = new Set(bookedSlots).size === bookedSlots.length;
+
+  const maxThreeCap = state.members.every(
+    (m) => getActiveBookingsCount(state, m.id) <= APP_CONFIG.maxActiveBookings
+  );
+
+  let noOverlaps = true;
+  for (const m of state.members) {
+    const active = state.bookings.filter(
+      (b) =>
+        b.status === 'Booked' &&
+        (b.learnerId === m.id || b.mentorId === m.id)
+    );
+    for (let i = 0; i < active.length; i += 1) {
+      for (let j = i + 1; j < active.length; j += 1) {
+        if (
+          hasTimeOverlap(
+            active[i].startTime,
+            active[i].endTime,
+            active[j].startTime,
+            active[j].endTime
+          )
+        ) {
+          noOverlaps = false;
+        }
+      }
+    }
+  }
+
+  const noSelfBookings = state.bookings.every((b) => b.learnerId !== b.mentorId);
+
+  const cancelledIds = new Set(
+    state.bookings.filter((b) => b.status === 'Cancelled').map((b) => b.id)
+  );
+  const noCancelledPayouts = state.ledger.every(
+    (e) => !(e.type === 'earning' && cancelledIds.has(e.bookingId))
+  );
+
+  return [
+    {
+      id: 'inv-parity',
+      label: 'Wallet-Ledger Parity (10 + Ledger = Balance)',
+      passed: walletParity,
+      detail: `${state.members.length}/${state.members.length} members reconciled`,
+    },
+    {
+      id: 'inv-slots',
+      label: 'Zero Double-Booked Time Slots',
+      passed: noDoubleBookings,
+      detail: `${bookedSlots.length} active slots unique`,
+    },
+    {
+      id: 'inv-cap',
+      label: 'Max 3 Active Bookings Cap',
+      passed: maxThreeCap,
+      detail: `All members <= ${APP_CONFIG.maxActiveBookings} active`,
+    },
+    {
+      id: 'inv-overlap',
+      label: 'Zero Overlapping Active Sessions',
+      passed: noOverlaps,
+      detail: noOverlaps ? '0 schedule clashes' : 'Conflict detected',
+    },
+    {
+      id: 'inv-self',
+      label: 'Zero Self-Booked Sessions',
+      passed: noSelfBookings,
+      detail: `${state.bookings.length} bookings verified`,
+    },
+    {
+      id: 'inv-escrow',
+      label: 'Zero Mentor Payouts on Cancelled Sessions',
+      passed: noCancelledPayouts,
+      detail: 'Escrow payout guard verified',
+    },
+  ];
 }

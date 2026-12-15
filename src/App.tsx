@@ -55,6 +55,7 @@ import {
   sendSessionMessage,
   toggleBookmark,
   toggleSessionChecklistItem,
+  toggleWaitlist,
   updateSessionNotes,
   updateSessionScratchpad,
 } from './engine/skillswapEngine';
@@ -321,6 +322,18 @@ export function App() {
 
   const handleToggleBookmark = (offerId: string) => {
     setState((prev) => toggleBookmark(prev, { memberId: activeMember.id, offerId }));
+  };
+
+  const handleToggleWaitlist = (offerId: string) => {
+    const res = toggleWaitlist(state, { memberId: activeMember.id, offerId });
+    if (!res.ok) {
+      playChime('error', soundEnabled);
+      setBanner({ kind: 'error', text: res.error });
+      return;
+    }
+    setState(res.state);
+    playChime('notify', soundEnabled);
+    setBanner({ kind: 'info', text: res.message });
   };
 
   const handleAttemptSelfBooking = (offer: SkillOffer) => {
@@ -1128,6 +1141,7 @@ export function App() {
                 onSelectOfferToBook={(offer) => setSelectedOfferId(offer.id)}
                 onInspectOffer={(offer) => setInspectOfferId(offer.id)}
                 onToggleBookmark={handleToggleBookmark}
+                onToggleWaitlist={handleToggleWaitlist}
                 onAttemptSelfBooking={handleAttemptSelfBooking}
               />
             </div>
@@ -1169,7 +1183,13 @@ export function App() {
             </div>
           )}
 
-          {route === 'leaderboard' && <LeaderboardView state={state} />}
+          {route === 'leaderboard' && (
+            <LeaderboardView
+              state={state}
+              now={now}
+              onSelectOfferToBook={(offer) => setSelectedOfferId(offer.id)}
+            />
+          )}
 
           {isSessionRoomRoute && (
             <SessionRoomView
@@ -1295,6 +1315,7 @@ export function App() {
           now={now}
           isBookmarked={activeBookmarks.has(inspectOffer.id)}
           onToggleBookmark={handleToggleBookmark}
+          onToggleWaitlist={handleToggleWaitlist}
           onBookNow={(offer) => setSelectedOfferId(offer.id)}
           onAttemptSelfBooking={handleAttemptSelfBooking}
           onClose={() => setInspectOfferId(null)}

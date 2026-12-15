@@ -13,6 +13,7 @@ interface OfferDetailModalProps {
   now: number;
   isBookmarked: boolean;
   onToggleBookmark: (offerId: string) => void;
+  onToggleWaitlist: (offerId: string) => void;
   onBookNow: (offer: SkillOffer) => void;
   onAttemptSelfBooking: (offer: SkillOffer) => void;
   onClose: () => void;
@@ -24,6 +25,7 @@ export function OfferDetailModal({
   now,
   isBookmarked,
   onToggleBookmark,
+  onToggleWaitlist,
   onBookNow,
   onAttemptSelfBooking,
   onClose,
@@ -242,9 +244,24 @@ export function OfferDetailModal({
             Close
           </button>
           {stats.isFullyBooked ? (
-            <button type="button" className="btn btn-secondary" disabled>
-              Fully Booked
-            </button>
+            <>
+              <button type="button" className="btn btn-secondary" disabled>
+                Fully Booked
+              </button>
+              {!isOwnOffer && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => onToggleWaitlist(offer.id)}
+                >
+                  {(state.waitlists[offer.id] ?? []).includes(
+                    state.activeMemberId
+                  )
+                    ? 'On Waitlist ✓'
+                    : `Join Waitlist (${(state.waitlists[offer.id] ?? []).length})`}
+                </button>
+              )}
+            </>
           ) : isOwnOffer ? (
             <button
               type="button"

@@ -59,6 +59,10 @@ export function loadAppState(): AppState {
         parsed.bookmarks && typeof parsed.bookmarks === 'object'
           ? parsed.bookmarks
           : fallback.bookmarks,
+      waitlists:
+        parsed.waitlists && typeof parsed.waitlists === 'object'
+          ? parsed.waitlists
+          : fallback.waitlists,
       nextRequestSeq: parsed.nextRequestSeq ?? fallback.nextRequestSeq,
       nextMessageSeq: parsed.nextMessageSeq ?? fallback.nextMessageSeq,
       nextNotificationSeq:

@@ -12,6 +12,7 @@ import {
   getMemberBalance,
   getMemberById,
   getMemberLedgerWithBalance,
+  getMentorEscrowCredits,
 } from '../engine/skillswapEngine';
 import type { AppState } from '../types';
 import { formatDateTime } from '../utils/formatters';
@@ -24,6 +25,7 @@ interface WalletViewProps {
 export function WalletView({ state }: WalletViewProps) {
   const member = getMemberById(state, state.activeMemberId);
   const balance = getMemberBalance(state, state.activeMemberId);
+  const escrowCredits = getMentorEscrowCredits(state, state.activeMemberId);
   const ledgerRows = getMemberLedgerWithBalance(state, state.activeMemberId);
 
   const startingCredits = member?.startingCredits ?? 10;
@@ -166,22 +168,22 @@ export function WalletView({ state }: WalletViewProps) {
           </div>
 
           <div className="stat-card">
-            <div className="stat-label">Spent on Bookings</div>
+            <div className="stat-label">Pending Escrow</div>
             <div
               className="stat-value tabular"
-              style={{ color: 'var(--danger)' }}
+              style={{ color: 'var(--warning)' }}
             >
-              -{totalSpent} cr
+              {escrowCredits} cr
             </div>
           </div>
 
           <div className="stat-card">
-            <div className="stat-label">Refunds Received</div>
-            <div
-              className="stat-value tabular"
-              style={{ color: 'var(--primary-text)' }}
-            >
-              +{totalRefunded} cr
+            <div className="stat-label">Spent / Refunded</div>
+            <div className="stat-value tabular">
+              <span style={{ color: 'var(--danger)' }}>-{totalSpent}</span>{' '}
+              <span style={{ fontSize: '0.92rem', color: 'var(--primary-text)' }}>
+                (+{totalRefunded})
+              </span>
             </div>
           </div>
         </div>

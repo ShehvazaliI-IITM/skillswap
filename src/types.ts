@@ -136,6 +136,7 @@ export interface AppState {
   notifications: AppNotification[];
   skillRequests: SkillRequest[];
   bookmarks: Record<string, string[]>;
+  waitlists: Record<string, string[]>;
   nextBookingSeq: number;
   nextOfferSeq: number;
   nextLedgerSeq: number;

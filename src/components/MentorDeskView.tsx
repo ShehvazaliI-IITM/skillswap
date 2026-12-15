@@ -11,6 +11,7 @@ import {
   SESSION_DURATIONS,
   SKILL_LEVELS,
   getMemberById,
+  getMentorEscrowCredits,
   getOfferStats,
 } from '../engine/skillswapEngine';
 import type {
@@ -69,6 +70,8 @@ export function MentorDeskView({
   const myOffers = useMemo(() => {
     return state.offers.filter((o) => o.mentorId === state.activeMemberId);
   }, [state.offers, state.activeMemberId]);
+
+  const escrowCredits = getMentorEscrowCredits(state, state.activeMemberId);
 
   const addSlotTimestamp = (ts: number) => {
     setFormError(null);
@@ -349,7 +352,8 @@ export function MentorDeskView({
                 </h2>
                 <p className="section-subtitle">
                   Sorted by start time · Mark Booked sessions Completed after
-                  start time to earn credits
+                  start time to unlock{' '}
+                  <strong className="mono">{escrowCredits} CR</strong> in Escrow
                 </p>
               </div>
             </div>

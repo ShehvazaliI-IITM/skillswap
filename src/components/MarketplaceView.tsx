@@ -30,6 +30,7 @@ interface MarketplaceViewProps {
   onSelectOfferToBook: (offer: SkillOffer) => void;
   onInspectOffer: (offer: SkillOffer) => void;
   onToggleBookmark: (offerId: string) => void;
+  onToggleWaitlist: (offerId: string) => void;
   onAttemptSelfBooking: (offer: SkillOffer) => void;
 }
 
@@ -39,6 +40,7 @@ export function MarketplaceView({
   onSelectOfferToBook,
   onInspectOffer,
   onToggleBookmark,
+  onToggleWaitlist,
   onAttemptSelfBooking,
 }: MarketplaceViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -511,13 +513,36 @@ export function MarketplaceView({
                       </div>
 
                       {isFullyBooked ? (
-                        <button
-                          type="button"
-                          className="btn btn-secondary"
-                          disabled
-                        >
-                          Fully Booked
-                        </button>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled
+                          >
+                            Fully Booked
+                          </button>
+                          {!isOwnOffer && (
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${
+                                (state.waitlists[offer.id] ?? []).includes(
+                                  state.activeMemberId
+                                )
+                                  ? 'btn-primary'
+                                  : 'btn-secondary'
+                              }`}
+                              onClick={() => onToggleWaitlist(offer.id)}
+                            >
+                              {(state.waitlists[offer.id] ?? []).includes(
+                                state.activeMemberId
+                              )
+                                ? 'On Waitlist ✓'
+                                : `Join Waitlist (${
+                                    (state.waitlists[offer.id] ?? []).length
+                                  })`}
+                            </button>
+                          )}
+                        </div>
                       ) : isOwnOffer ? (
                         <button
                           type="button"
