@@ -138,7 +138,45 @@ export function SkillSwapAssistant({
       return { text: lines.join('\n'), actions };
     }
 
-    // 2. Offer Recommendations
+    // 2. Refund & Rules (checked before Offer Recommendations so "booking rules" matches here)
+    if (
+      q.includes('refund') ||
+      q.includes('rule') ||
+      q.includes('cancel') ||
+      q.includes('2-hour') ||
+      q.includes('limit')
+    ) {
+      const lines = [
+        `⚖️ SkillSwap Exchange Rules:`,
+        `• Starting Balance: 10 CR (every wallet reconciles to 10 + ledger sum).`,
+        `• Max Active Bookings: 3 per learner at any time.`,
+        `• 5 Booking Blocks: low credits, taken/past slot, 3-booking cap, time overlap, self-booking.`,
+        `• 2-Hour Refund Rule: Cancel ≥ 2h before start = 100% refund; < 2h = floor(50%) refund + slot reopens.`,
+      ];
+
+      if (myBooked.length > 0) {
+        lines.push(`\nLive Refund Preview on Your Bookings:`);
+        myBooked.forEach((b) => {
+          const info = previewCancellationRefund(b, now);
+          lines.push(
+            `• ${b.id} (${b.skillTitle}): ${
+              info.isFullRefund ? '100%' : '50%'
+            } → ${info.refundAmount} CR refund if cancelled now`
+          );
+        });
+      } else {
+        lines.push(`\n(No active bookings right now — book a session to preview live refunds!)`);
+      }
+
+      return {
+        text: lines.join('\n'),
+        actions: [
+          { label: 'Manage Sessions', onClick: () => onNavigate('sessions') },
+        ],
+      };
+    }
+
+    // 3. Offer Recommendations
     if (
       q.includes('offer') ||
       q.includes('recommend') ||
@@ -189,42 +227,6 @@ export function SkillSwapAssistant({
             onClick: () => onSelectOfferToBook(o),
           })),
           { label: 'All Offers', onClick: () => onNavigate('marketplace') },
-        ],
-      };
-    }
-
-    // 3. Refund & Rules
-    if (
-      q.includes('refund') ||
-      q.includes('rule') ||
-      q.includes('cancel') ||
-      q.includes('2-hour') ||
-      q.includes('limit')
-    ) {
-      const lines = [
-        `⚖️ SkillSwap Exchange Rules:`,
-        `• Starting Balance: 10 CR (every wallet reconciles to 10 + ledger sum).`,
-        `• Max Active Bookings: 3 per learner at any time.`,
-        `• 5 Booking Blocks: low credits, taken/past slot, 3-booking cap, time overlap, self-booking.`,
-        `• 2-Hour Refund Rule: Cancel ≥ 2h before start = 100% refund; < 2h = floor(50%) refund + slot reopens.`,
-      ];
-
-      if (myBooked.length > 0) {
-        lines.push(`\nLive Refund Preview on Your Bookings:`);
-        myBooked.forEach((b) => {
-          const info = previewCancellationRefund(b, now);
-          lines.push(
-            `• ${b.id} (${b.skillTitle}): ${
-              info.isFullRefund ? '100%' : '50%'
-            } → ${info.refundAmount} CR refund if cancelled now`
-          );
-        });
-      }
-
-      return {
-        text: lines.join('\n'),
-        actions: [
-          { label: 'Manage Sessions', onClick: () => onNavigate('sessions') },
         ],
       };
     }
