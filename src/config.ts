@@ -1,6 +1,7 @@
 export const APP_CONFIG = {
   appName: 'SkillSwap',
   tagline: 'Peer Skill Exchange & Time-Credit Platform',
+  studentName: 'Shehvaz Ali',
   // Official student Roll Number displayed on the landing page
   rollNumber: '2601030153',
   startingCredits: 10,

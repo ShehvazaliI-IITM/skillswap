@@ -1,4 +1,5 @@
-import { CheckCircle2, Download, Wallet } from 'lucide-react';
+import { CheckCircle2, Coins, Download, ShieldCheck, Wallet } from 'lucide-react';
+import { APP_CONFIG } from '../config';
 import {
   getMemberBalance,
   getMemberById,
@@ -73,48 +74,121 @@ export function WalletView({ state }: WalletViewProps) {
   };
 
   return (
-    <section aria-label="Credit Wallet">
-      <div className="wallet-stats">
-        <div className="stat-card">
-          <div className="stat-label">Current Balance</div>
-          <div className="stat-value tabular" style={{ color: 'var(--primary)' }}>
-            {balance} credits
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-label">Starting Grant</div>
-          <div className="stat-value tabular">{startingCredits} credits</div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-label">Earned Teaching</div>
-          <div className="stat-value tabular" style={{ color: 'var(--success)' }}>
-            +{totalEarned}
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-label">Spent / Refunded</div>
-          <div className="stat-value tabular">
-            -{totalSpent}{' '}
-            <span style={{ fontSize: '0.95rem', color: 'var(--accent)' }}>
-              (+{totalRefunded} ref)
+    <section aria-label="Credit Wallet" className="page-transition">
+      <div className="wallet-top-grid">
+        {/* Virtual Time-Credit Card */}
+        <div className="credit-card-visual">
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              position: 'relative',
+              zIndex: 1,
+            }}
+          >
+            <span
+              style={{
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                letterSpacing: '0.12em',
+                opacity: 0.9,
+              }}
+            >
+              SKILLSWAP TIME-CREDIT CARD
             </span>
+            <Coins size={20} />
+          </div>
+
+          <div style={{ position: 'relative', zIndex: 1, margin: '14px 0' }}>
+            <div style={{ fontSize: '0.78rem', opacity: 0.85 }}>
+              Available Balance
+            </div>
+            <div
+              className="tabular"
+              style={{
+                fontSize: '2.4rem',
+                fontWeight: 800,
+                fontFamily: 'Plus Jakarta Sans, sans-serif',
+                lineHeight: 1.1,
+              }}
+            >
+              {balance} <span style={{ fontSize: '1rem', fontWeight: 600 }}>credits</span>
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-end',
+              position: 'relative',
+              zIndex: 1,
+              fontSize: '0.82rem',
+            }}
+          >
+            <div>
+              <div style={{ opacity: 0.78, fontSize: '0.72rem' }}>MEMBER</div>
+              <div style={{ fontWeight: 700 }}>{member?.name}</div>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ opacity: 0.78, fontSize: '0.72rem' }}>ROLL NO</div>
+              <div className="tabular" style={{ fontWeight: 700 }}>
+                {APP_CONFIG.rollNumber}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="wallet-stats">
+          <div className="stat-card">
+            <div className="stat-label">Starting Grant</div>
+            <div className="stat-value tabular">{startingCredits} cr</div>
+          </div>
+
+          <div className="stat-card">
+            <div className="stat-label">Earned Teaching</div>
+            <div
+              className="stat-value tabular"
+              style={{ color: 'var(--success)' }}
+            >
+              +{totalEarned} cr
+            </div>
+          </div>
+
+          <div className="stat-card">
+            <div className="stat-label">Spent on Bookings</div>
+            <div
+              className="stat-value tabular"
+              style={{ color: 'var(--danger)' }}
+            >
+              -{totalSpent} cr
+            </div>
+          </div>
+
+          <div className="stat-card">
+            <div className="stat-label">Refunds Received</div>
+            <div
+              className="stat-value tabular"
+              style={{ color: 'var(--primary-text)' }}
+            >
+              +{totalRefunded} cr
+            </div>
           </div>
         </div>
       </div>
 
       <div className="reconcile-banner">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <CheckCircle2 size={18} color="var(--success)" />
+          <ShieldCheck size={18} color="var(--success)" />
           <span>
-            <strong>Ledger Equation:</strong> Starting ({startingCredits}) + Net
-            Ledger ({ledgerNet >= 0 ? `+${ledgerNet}` : ledgerNet}) ={' '}
+            <strong>Ledger Audit Equation:</strong> Starting ({startingCredits}) +
+            Net Ledger ({ledgerNet >= 0 ? `+${ledgerNet}` : ledgerNet}) ={' '}
             <strong>{balance} credits</strong>
           </span>
         </div>
         <span className="badge badge-success">
+          <CheckCircle2 size={13} />
           {isReconciled ? 'Reconciled ✓' : 'Mismatch'}
         </span>
       </div>

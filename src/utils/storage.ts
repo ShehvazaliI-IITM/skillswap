@@ -51,7 +51,7 @@ export function loadTheme(): 'light' | 'dark' {
   } catch {
     // ignore
   }
-  return 'light';
+  return 'dark';
 }
 
 export function saveTheme(theme: 'light' | 'dark'): void {

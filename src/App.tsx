@@ -1,19 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
+  ArrowLeft,
   Award,
   BookOpen,
   CalendarCheck2,
   CheckCircle2,
   Coins,
+  Home,
   Moon,
   Presentation,
   RotateCcw,
+  Sparkles,
   Store,
   Sun,
   X,
 } from 'lucide-react';
 import { BookingModal } from './components/BookingModal';
+import { IntroSplash } from './components/IntroSplash';
+import { LandingView, type PageRoute } from './components/LandingView';
 import { LeaderboardView } from './components/LeaderboardView';
 import { MarketplaceView } from './components/MarketplaceView';
 import { MentorDeskView } from './components/MentorDeskView';
@@ -45,20 +50,68 @@ import {
   saveTheme,
 } from './utils/storage';
 
-type TabId = 'marketplace' | 'wallet' | 'sessions' | 'mentor' | 'leaderboard';
-
 interface BannerFeedback {
   kind: 'success' | 'error' | 'info';
   text: string;
 }
 
+const VALID_ROUTES: PageRoute[] = [
+  'home',
+  'marketplace',
+  'wallet',
+  'sessions',
+  'mentor',
+  'leaderboard',
+];
+
+function parseHashRoute(): PageRoute {
+  const clean = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+  if (VALID_ROUTES.includes(clean as PageRoute)) {
+    return clean as PageRoute;
+  }
+  return 'home';
+}
+
+const PAGE_META: Record<
+  Exclude<PageRoute, 'home'>,
+  { title: string; subtitle: string }
+> = {
+  marketplace: {
+    title: 'Skill Marketplace',
+    subtitle: 'Browse peer-led offers, filter by level & category, and book open slots',
+  },
+  wallet: {
+    title: 'Credit Wallet & Ledger',
+    subtitle: 'Your time-credit card, live balance equation, and auditable history',
+  },
+  sessions: {
+    title: 'My Learning Sessions',
+    subtitle: 'Manage bookings, 2-hour cancellation refunds, and mentor reviews',
+  },
+  mentor: {
+    title: 'Mentor Desk',
+    subtitle: 'Create skill offers, manage time slots, and complete taught sessions',
+  },
+  leaderboard: {
+    title: 'Top Mentors Leaderboard',
+    subtitle: 'Celebrating top student mentors by completed swaps and ratings',
+  },
+};
+
 export function App() {
   const [state, setState] = useState<AppState>(() => loadAppState());
-  const [activeTab, setActiveTab] = useState<TabId>('marketplace');
+  const [route, setRoute] = useState<PageRoute>(() => parseHashRoute());
   const [theme, setTheme] = useState<'light' | 'dark'>(() => loadTheme());
   const [now, setNow] = useState<number>(() => Date.now());
   const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
   const [banner, setBanner] = useState<BannerFeedback | null>(null);
+  const [showIntro, setShowIntro] = useState<boolean>(() => {
+    try {
+      return window.sessionStorage.getItem('skillswap_intro_seen') !== '1';
+    } catch {
+      return true;
+    }
+  });
 
   useEffect(() => {
     saveAppState(state);
@@ -69,12 +122,43 @@ export function App() {
     saveTheme(theme);
   }, [theme]);
 
-  // Keep real current time fresh for past/future and 2-hour checks
+  useEffect(() => {
+    const onHashChange = () => {
+      setRoute(parseHashRoute());
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
   useEffect(() => {
     const timer = window.setInterval(() => {
       setNow(Date.now());
     }, 15_000);
     return () => window.clearInterval(timer);
+  }, []);
+
+  const navigate = useCallback((nextRoute: PageRoute) => {
+    const targetHash = nextRoute === 'home' ? '#/' : `#/${nextRoute}`;
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash;
+    } else {
+      setRoute(nextRoute);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleIntroComplete = useCallback(() => {
+    try {
+      window.sessionStorage.setItem('skillswap_intro_seen', '1');
+    } catch {
+      // ignore
+    }
+    setShowIntro(false);
+  }, []);
+
+  const handleReplayIntro = useCallback(() => {
+    setShowIntro(true);
   }, []);
 
   const activeMember =
@@ -248,17 +332,85 @@ export function App() {
 
   return (
     <div>
+      {showIntro && <IntroSplash onComplete={handleIntroComplete} />}
+
       <header className="topbar">
         <div className="container topbar-inner">
-          <div className="brand">
+          <button
+            type="button"
+            className="brand"
+            onClick={() => navigate('home')}
+          >
             <div className="brand-mark" aria-hidden="true">
               SS
             </div>
             <div>
               <div className="brand-title">{APP_CONFIG.appName}</div>
-              <div className="brand-sub">{APP_CONFIG.tagline}</div>
+              <div className="brand-sub">
+                Shehvaz&apos;s Edition · Roll {APP_CONFIG.rollNumber}
+              </div>
             </div>
-          </div>
+          </button>
+
+          <nav className="top-nav-links" aria-label="Primary Pages">
+            <button
+              type="button"
+              className={`top-nav-link ${route === 'home' ? 'active' : ''}`}
+              onClick={() => navigate('home')}
+            >
+              <Home size={15} />
+              Home
+            </button>
+
+            <button
+              type="button"
+              className={`top-nav-link ${route === 'marketplace' ? 'active' : ''}`}
+              onClick={() => navigate('marketplace')}
+            >
+              <Store size={15} />
+              Marketplace
+              <span className="tab-count tabular">{state.offers.length}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`top-nav-link ${route === 'wallet' ? 'active' : ''}`}
+              onClick={() => navigate('wallet')}
+            >
+              <Coins size={15} />
+              Wallet
+              <span className="tab-count tabular">{balance}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`top-nav-link ${route === 'sessions' ? 'active' : ''}`}
+              onClick={() => navigate('sessions')}
+            >
+              <CalendarCheck2 size={15} />
+              My Sessions
+              <span className="tab-count tabular">{activeBookingsCount}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`top-nav-link ${route === 'mentor' ? 'active' : ''}`}
+              onClick={() => navigate('mentor')}
+            >
+              <Presentation size={15} />
+              Mentor Desk
+              <span className="tab-count tabular">{mentorPendingCount}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`top-nav-link ${route === 'leaderboard' ? 'active' : ''}`}
+              onClick={() => navigate('leaderboard')}
+            >
+              <Award size={15} />
+              Mentors
+            </button>
+          </nav>
 
           <div className="topbar-controls">
             <div className="member-switcher">
@@ -268,7 +420,10 @@ export function App() {
               >
                 {activeMember.avatarInitials}
               </span>
-              <label htmlFor="member-select" className="sr-only" style={{ position: 'absolute', left: -9999 }}>
+              <label
+                htmlFor="member-select"
+                style={{ position: 'absolute', left: -9999 }}
+              >
                 Active Demo Member
               </label>
               <select
@@ -288,11 +443,11 @@ export function App() {
             <button
               type="button"
               className="wallet-pill tabular"
-              onClick={() => setActiveTab('wallet')}
+              onClick={() => navigate('wallet')}
               title="Open Credit Wallet"
             >
-              <Coins size={16} />
-              {balance} credits
+              <Coins size={15} />
+              {balance} cr
             </button>
 
             <button
@@ -302,7 +457,17 @@ export function App() {
               title="Restore initial demo data"
             >
               <RotateCcw size={14} />
-              Reset Demo
+              Reset
+            </button>
+
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={handleReplayIntro}
+              aria-label="Replay welcome intro animation"
+              title="Replay welcome intro"
+            >
+              <Sparkles size={15} />
             </button>
 
             <button
@@ -321,99 +486,33 @@ export function App() {
       </header>
 
       <main className="container">
-        {/* Landing Hero Banner with Roll Number */}
-        <section className="hero-banner" aria-label="Platform Overview">
-          <div className="hero-left">
-            <div className="hero-eyebrow">
-              <span className="roll-badge" data-testid="roll-number">
-                Roll No: {APP_CONFIG.rollNumber}
-              </span>
-              <span className="rule-chip">10 Starting Credits</span>
-              <span className="rule-chip">Max 3 Active Bookings</span>
-              <span className="rule-chip">2-Hour Refund Rule</span>
+        {route !== 'home' && (
+          <div className="page-header-strip">
+            <div>
+              <div className="badges-row" style={{ marginBottom: 6 }}>
+                <span className="roll-badge" style={{ fontSize: '0.74rem', padding: '3px 10px' }}>
+                  Roll No: {APP_CONFIG.rollNumber}
+                </span>
+                <span className="badge badge-neutral">
+                  Active: {activeMember.name}
+                </span>
+              </div>
+              <h1 style={{ fontSize: '1.45rem', fontWeight: 800 }}>
+                {PAGE_META[route].title}
+              </h1>
+              <p className="section-subtitle">{PAGE_META[route].subtitle}</p>
             </div>
-            <h1 className="hero-title">
-              Teach one hour. Learn one hour. Keep every credit honest.
-            </h1>
-            <p className="hero-desc">
-              Signed in as <strong>{activeMember.name}</strong> ({activeMember.major}).{' '}
-              Switch demo members anytime in the header to test both sides of a session.
-            </p>
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => navigate('home')}
+            >
+              <ArrowLeft size={15} />
+              Back to Home
+            </button>
           </div>
-
-          <div className="hero-metrics">
-            <div className="metric-box">
-              <div className="metric-value tabular" style={{ color: 'var(--primary)' }}>
-                {balance}
-              </div>
-              <div className="metric-label">Credits</div>
-            </div>
-            <div className="metric-box">
-              <div className="metric-value tabular">
-                {activeBookingsCount}/{APP_CONFIG.maxActiveBookings}
-              </div>
-              <div className="metric-label">Active Bookings</div>
-            </div>
-            <div className="metric-box">
-              <div className="metric-value tabular" style={{ color: 'var(--accent)' }}>
-                {state.offers.length}
-              </div>
-              <div className="metric-label">Skill Offers</div>
-            </div>
-          </div>
-        </section>
-
-        {/* Primary Module Navigation */}
-        <nav className="nav-tabs" aria-label="SkillSwap Modules">
-          <button
-            type="button"
-            className={`nav-tab ${activeTab === 'marketplace' ? 'active' : ''}`}
-            onClick={() => setActiveTab('marketplace')}
-          >
-            <Store size={16} />
-            Marketplace
-            <span className="tab-count tabular">{state.offers.length}</span>
-          </button>
-
-          <button
-            type="button"
-            className={`nav-tab ${activeTab === 'wallet' ? 'active' : ''}`}
-            onClick={() => setActiveTab('wallet')}
-          >
-            <Coins size={16} />
-            Credit Wallet
-            <span className="tab-count tabular">{balance}</span>
-          </button>
-
-          <button
-            type="button"
-            className={`nav-tab ${activeTab === 'sessions' ? 'active' : ''}`}
-            onClick={() => setActiveTab('sessions')}
-          >
-            <CalendarCheck2 size={16} />
-            My Sessions
-            <span className="tab-count tabular">{activeBookingsCount}</span>
-          </button>
-
-          <button
-            type="button"
-            className={`nav-tab ${activeTab === 'mentor' ? 'active' : ''}`}
-            onClick={() => setActiveTab('mentor')}
-          >
-            <Presentation size={16} />
-            Mentor Desk
-            <span className="tab-count tabular">{mentorPendingCount}</span>
-          </button>
-
-          <button
-            type="button"
-            className={`nav-tab ${activeTab === 'leaderboard' ? 'active' : ''}`}
-            onClick={() => setActiveTab('leaderboard')}
-          >
-            <Award size={16} />
-            Top Mentors
-          </button>
-        </nav>
+        )}
 
         {/* Global Feedback Banner */}
         {banner && (
@@ -439,42 +538,58 @@ export function App() {
           </div>
         )}
 
-        {/* Active Module View */}
-        {activeTab === 'marketplace' && (
-          <MarketplaceView
+        {/* Routed Page Content */}
+        {route === 'home' && (
+          <LandingView
             state={state}
             now={now}
-            onSelectOfferToBook={(offer) => setSelectedOfferId(offer.id)}
-            onAttemptSelfBooking={handleAttemptSelfBooking}
+            onNavigate={navigate}
+            onReplayIntro={handleReplayIntro}
           />
         )}
 
-        {activeTab === 'wallet' && <WalletView state={state} />}
-
-        {activeTab === 'sessions' && (
-          <MySessionsView
-            state={state}
-            now={now}
-            onCancelBooking={handleCancelBooking}
-            onRateBooking={handleRateBooking}
-          />
+        {route === 'marketplace' && (
+          <div className="page-transition">
+            <MarketplaceView
+              state={state}
+              now={now}
+              onSelectOfferToBook={(offer) => setSelectedOfferId(offer.id)}
+              onAttemptSelfBooking={handleAttemptSelfBooking}
+            />
+          </div>
         )}
 
-        {activeTab === 'mentor' && (
-          <MentorDeskView
-            state={state}
-            now={now}
-            onCreateOffer={handleCreateOffer}
-            onCompleteBooking={handleCompleteBooking}
-          />
+        {route === 'wallet' && <WalletView state={state} />}
+
+        {route === 'sessions' && (
+          <div className="page-transition">
+            <MySessionsView
+              state={state}
+              now={now}
+              onCancelBooking={handleCancelBooking}
+              onRateBooking={handleRateBooking}
+            />
+          </div>
         )}
 
-        {activeTab === 'leaderboard' && <LeaderboardView state={state} />}
+        {route === 'mentor' && (
+          <div className="page-transition">
+            <MentorDeskView
+              state={state}
+              now={now}
+              onCreateOffer={handleCreateOffer}
+              onCompleteBooking={handleCompleteBooking}
+            />
+          </div>
+        )}
+
+        {route === 'leaderboard' && <LeaderboardView state={state} />}
 
         <footer className="footer">
           <span>
-            <strong>SkillSwap</strong> · Peer Skill Exchange &amp; Time-Credit
-            Platform · Roll No: <strong>{APP_CONFIG.rollNumber}</strong>
+            <strong>Shehvaz&apos;s SkillSwap</strong> · Created by{' '}
+            <strong>{APP_CONFIG.studentName}</strong> · Roll No:{' '}
+            <strong>{APP_CONFIG.rollNumber}</strong>
           </span>
           <span>
             All credits derive from Starting Grant (10) + Ledger Entries ·
@@ -490,7 +605,7 @@ export function App() {
           now={now}
           onConfirmBook={handleConfirmBook}
           onClose={() => setSelectedOfferId(null)}
-          onGoToMySessions={() => setActiveTab('sessions')}
+          onGoToMySessions={() => navigate('sessions')}
         />
       )}
     </div>
