@@ -1,0 +1,226 @@
+import { CheckCircle2, Download, Wallet } from 'lucide-react';
+import {
+  getMemberBalance,
+  getMemberById,
+  getMemberLedgerWithBalance,
+} from '../engine/skillswapEngine';
+import type { AppState } from '../types';
+import { formatDateTime } from '../utils/formatters';
+
+interface WalletViewProps {
+  state: AppState;
+}
+
+export function WalletView({ state }: WalletViewProps) {
+  const member = getMemberById(state, state.activeMemberId);
+  const balance = getMemberBalance(state, state.activeMemberId);
+  const ledgerRows = getMemberLedgerWithBalance(state, state.activeMemberId);
+
+  const startingCredits = member?.startingCredits ?? 10;
+  const totalSpent = ledgerRows
+    .filter((r) => r.type === 'booking')
+    .reduce((sum, r) => sum + Math.abs(r.amount), 0);
+  const totalRefunded = ledgerRows
+    .filter((r) => r.type === 'refund')
+    .reduce((sum, r) => sum + r.amount, 0);
+  const totalEarned = ledgerRows
+    .filter((r) => r.type === 'earning')
+    .reduce((sum, r) => sum + r.amount, 0);
+  const ledgerNet = ledgerRows.reduce((sum, r) => sum + r.amount, 0);
+  const isReconciled = startingCredits + ledgerNet === balance;
+
+  const handleExportCsv = () => {
+    const headers = [
+      'Entry ID',
+      'Date',
+      'Type',
+      'Booking ID',
+      'Skill',
+      'Description',
+      'Amount',
+      'Running Balance',
+    ];
+    const escape = (val: string | number) =>
+      `"${String(val).replace(/"/g, '""')}"`;
+
+    const lines = [
+      headers.map(escape).join(','),
+      ...ledgerRows.map((row) =>
+        [
+          row.id,
+          new Date(row.timestamp).toISOString(),
+          row.type,
+          row.bookingId,
+          row.skillTitle,
+          row.description,
+          row.amount,
+          row.runningBalance,
+        ]
+          .map(escape)
+          .join(',')
+      ),
+    ];
+
+    const blob = new Blob([lines.join('\n')], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `skillswap-ledger-${member?.id ?? 'member'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <section aria-label="Credit Wallet">
+      <div className="wallet-stats">
+        <div className="stat-card">
+          <div className="stat-label">Current Balance</div>
+          <div className="stat-value tabular" style={{ color: 'var(--primary)' }}>
+            {balance} credits
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-label">Starting Grant</div>
+          <div className="stat-value tabular">{startingCredits} credits</div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-label">Earned Teaching</div>
+          <div className="stat-value tabular" style={{ color: 'var(--success)' }}>
+            +{totalEarned}
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-label">Spent / Refunded</div>
+          <div className="stat-value tabular">
+            -{totalSpent}{' '}
+            <span style={{ fontSize: '0.95rem', color: 'var(--accent)' }}>
+              (+{totalRefunded} ref)
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="reconcile-banner">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <CheckCircle2 size={18} color="var(--success)" />
+          <span>
+            <strong>Ledger Equation:</strong> Starting ({startingCredits}) + Net
+            Ledger ({ledgerNet >= 0 ? `+${ledgerNet}` : ledgerNet}) ={' '}
+            <strong>{balance} credits</strong>
+          </span>
+        </div>
+        <span className="badge badge-success">
+          {isReconciled ? 'Reconciled ✓' : 'Mismatch'}
+        </span>
+      </div>
+
+      <div className="card">
+        <div className="section-header">
+          <div>
+            <h2 className="section-title">Transaction Ledger</h2>
+            <p className="section-subtitle">
+              Complete credit audit log for {member?.name} ({ledgerRows.length}{' '}
+              entr{ledgerRows.length === 1 ? 'y' : 'ies'})
+            </p>
+          </div>
+          {ledgerRows.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handleExportCsv}
+            >
+              <Download size={15} />
+              Export CSV
+            </button>
+          )}
+        </div>
+
+        {ledgerRows.length === 0 ? (
+          <div className="empty-state">
+            <Wallet size={28} style={{ marginBottom: 8 }} />
+            <h3>No transactions yet</h3>
+            <p>
+              {member?.name} started with {startingCredits} credits. Book a
+              session or teach a skill to record ledger entries.
+            </p>
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th>Session</th>
+                  <th>Details</th>
+                  <th>Amount</th>
+                  <th>Balance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ledgerRows.map((row) => (
+                  <tr key={row.id}>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {formatDateTime(row.timestamp)}
+                    </td>
+                    <td>
+                      <span
+                        className={`badge ${
+                          row.type === 'earning'
+                            ? 'badge-success'
+                            : row.type === 'refund'
+                            ? 'badge-warning'
+                            : 'badge-primary'
+                        }`}
+                      >
+                        {row.type === 'earning'
+                          ? 'Earning'
+                          : row.type === 'refund'
+                          ? 'Refund'
+                          : 'Booking'}
+                      </span>
+                    </td>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>{row.skillTitle}</div>
+                      <div
+                        style={{
+                          fontSize: '0.76rem',
+                          color: 'var(--text-muted)',
+                        }}
+                        className="tabular"
+                      >
+                        {row.bookingId}
+                      </div>
+                    </td>
+                    <td style={{ color: 'var(--text-secondary)' }}>
+                      {row.description}
+                    </td>
+                    <td
+                      className={`tabular ${
+                        row.amount > 0
+                          ? 'amount-pos'
+                          : row.amount < 0
+                          ? 'amount-neg'
+                          : 'amount-zero'
+                      }`}
+                    >
+                      {row.amount > 0 ? `+${row.amount}` : row.amount}
+                    </td>
+                    <td className="tabular" style={{ fontWeight: 700 }}>
+                      {row.runningBalance}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
