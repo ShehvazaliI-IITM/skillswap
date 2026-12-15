@@ -1,6 +1,8 @@
 import {
+  Activity,
   ArrowRight,
   Award,
+  BarChart3,
   CalendarCheck2,
   Coins,
   Lightbulb,
@@ -17,6 +19,8 @@ import {
   getOfferStats,
 } from '../engine/skillswapEngine';
 import type { AppState } from '../types';
+import { formatRelativeTime } from '../utils/formatters';
+import { CategoryDistributionChart } from './AnalyticsCharts';
 
 export type PageRoute =
   | 'home'
@@ -52,6 +56,22 @@ export function LandingView({
     (b) => b.status === 'Completed'
   ).length;
 
+  const recentEvents = [...state.ledger]
+    .sort((a, b) => b.timestamp - a.timestamp)
+    .slice(0, 5)
+    .map((entry) => {
+      const actor = getMemberById(state, entry.memberId);
+      return {
+        id: entry.id,
+        actorName: actor?.name ?? 'Member',
+        type: entry.type,
+        amount: entry.amount,
+        skillTitle: entry.skillTitle,
+        bookingId: entry.bookingId,
+        timestamp: entry.timestamp,
+      };
+    });
+
   return (
     <div className="page-transition">
       <section className="landing-hero" aria-label="Welcome to SkillSwap">
@@ -76,7 +96,7 @@ export function LandingView({
           <p className="landing-subtitle">
             <strong>SkillSwap</strong> is a fair peer-to-peer student exchange
             where time replaces money. Earn credits by mentoring peers, book
-            verified slots without clashes, and track every single credit in an
+            verified slots without clashes, and track every credit in an
             auditable ledger.
           </p>
 
@@ -191,16 +211,82 @@ export function LandingView({
             }}
           >
             <ShieldCheck size={16} color="var(--success)" style={{ flexShrink: 0 }} />
-              <span>
-              Switch member profiles anytime from the top bar or create a new
-              member to test learner &amp; mentor flows side by side.
+            <span>
+              Press <strong>⌘K</strong> / <strong>Ctrl+K</strong> anytime to
+              jump pages, switch members, or change color themes.
             </span>
           </div>
         </div>
       </section>
 
+      {/* Live Analytics & Activity Pulse */}
+      <section className="analytics-grid" aria-label="Live Platform Pulse">
+        <div className="card">
+          <div className="section-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span className="live-dot" aria-hidden="true" />
+              <Activity size={17} color="var(--primary)" />
+              <h2 className="section-title" style={{ fontSize: '1.04rem' }}>
+                Live Platform Ledger Feed
+              </h2>
+            </div>
+            <span className="badge badge-neutral">Real-Time State</span>
+          </div>
+
+          <div className="live-feed-list">
+            {recentEvents.map((ev) => (
+              <div key={ev.id} className="live-feed-item">
+                <div>
+                  <div>
+                    <strong>{ev.actorName}</strong>{' '}
+                    {ev.type === 'booking'
+                      ? 'booked'
+                      : ev.type === 'refund'
+                      ? 'received refund on'
+                      : 'earned credits teaching'}{' '}
+                    <strong>{ev.skillTitle}</strong>
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '0.75rem',
+                      color: 'var(--text-muted)',
+                      marginTop: 2,
+                    }}
+                  >
+                    {ev.bookingId} · {formatRelativeTime(ev.timestamp, now)}
+                  </div>
+                </div>
+                <span
+                  className={`tabular ${
+                    ev.amount > 0 ? 'amount-pos' : 'amount-neg'
+                  }`}
+                >
+                  {ev.amount > 0 ? `+${ev.amount}` : ev.amount} cr
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="section-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <BarChart3 size={17} color="var(--secondary-accent)" />
+              <h2 className="section-title" style={{ fontSize: '1.04rem' }}>
+                Skill Supply by Category
+              </h2>
+            </div>
+            <span className="badge badge-primary tabular">
+              {state.offers.length} total
+            </span>
+          </div>
+
+          <CategoryDistributionChart state={state} />
+        </div>
+      </section>
+
       {/* How It Works */}
-      <section style={{ marginTop: 28 }} aria-label="Platform Rules">
+      <section style={{ marginTop: 24 }} aria-label="Platform Rules">
         <div className="section-header">
           <div>
             <h2 className="section-title">Fair Exchange Protocol</h2>
@@ -248,7 +334,7 @@ export function LandingView({
       </section>
 
       {/* Dedicated Pages Directory */}
-      <section style={{ marginTop: 28 }} aria-label="Platform Modules">
+      <section style={{ marginTop: 26 }} aria-label="Platform Modules">
         <div className="section-header">
           <div>
             <h2 className="section-title">Navigate SkillSwap Pages</h2>
@@ -295,6 +381,41 @@ export function LandingView({
           <button
             type="button"
             className="module-jump-card"
+            onClick={() => onNavigate('requests')}
+          >
+            <div>
+              <div className="badges-row" style={{ marginBottom: 10 }}>
+                <span className="badge badge-warning tabular">
+                  <Lightbulb size={13} />{' '}
+                  {state.skillRequests.filter((r) => r.status === 'Open').length}{' '}
+                  Open
+                </span>
+              </div>
+              <h3 style={{ fontSize: '1.05rem', marginBottom: 5 }}>
+                Skill Request Board
+              </h3>
+              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                Post skills you want to learn or fulfill peer requests into real
+                Marketplace offers.
+              </p>
+            </div>
+            <span
+              style={{
+                fontSize: '0.84rem',
+                fontWeight: 700,
+                color: 'var(--primary-text)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+              }}
+            >
+              Open Request Board <ArrowRight size={14} />
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="module-jump-card"
             onClick={() => onNavigate('wallet')}
           >
             <div>
@@ -307,8 +428,8 @@ export function LandingView({
                 Credit Wallet
               </h3>
               <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                Inspect your virtual time-credit card, live reconciliation equation,
-                ledger, and CSV export.
+                Inspect your time-credit card, balance trajectory chart, ledger,
+                and CSV/Print export.
               </p>
             </div>
             <span
@@ -338,8 +459,8 @@ export function LandingView({
               </div>
               <h3 style={{ fontSize: '1.05rem', marginBottom: 5 }}>My Sessions</h3>
               <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                View list or 7-day calendar, cancel with the 2-hour rule, and rate
-                completed sessions.
+                View list or calendar, enter Live Session Rooms, cancel with the
+                2h rule, and rate.
               </p>
             </div>
             <span
@@ -384,41 +505,6 @@ export function LandingView({
               }}
             >
               Open Mentor Desk <ArrowRight size={14} />
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="module-jump-card"
-            onClick={() => onNavigate('requests')}
-          >
-            <div>
-              <div className="badges-row" style={{ marginBottom: 10 }}>
-                <span className="badge badge-warning tabular">
-                  <Lightbulb size={13} />{' '}
-                  {state.skillRequests.filter((r) => r.status === 'Open').length}{' '}
-                  Open
-                </span>
-              </div>
-              <h3 style={{ fontSize: '1.05rem', marginBottom: 5 }}>
-                Skill Request Board
-              </h3>
-              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                Post skills you want to learn or fulfill peer requests into real
-                Marketplace offers.
-              </p>
-            </div>
-            <span
-              style={{
-                fontSize: '0.84rem',
-                fontWeight: 700,
-                color: 'var(--primary-text)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-              }}
-            >
-              Open Request Board <ArrowRight size={14} />
             </span>
           </button>
 

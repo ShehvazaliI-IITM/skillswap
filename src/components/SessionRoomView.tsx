@@ -2,9 +2,13 @@ import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
+  CheckSquare,
   Clock,
+  Code2,
+  ListChecks,
   MessageSquare,
   NotebookPen,
+  Plus,
   Send,
   Star,
 } from 'lucide-react';
@@ -21,6 +25,9 @@ interface SessionRoomViewProps {
   onBack: () => void;
   onSendMessage: (bookingId: string, text: string) => boolean;
   onSaveNotes: (bookingId: string, notes: string) => void;
+  onSaveScratchpad: (bookingId: string, code: string) => void;
+  onAddChecklistItem: (bookingId: string, label: string) => boolean;
+  onToggleChecklistItem: (bookingId: string, itemId: string) => void;
   onCancelBooking: (bookingId: string) => void;
   onCompleteBooking: (bookingId: string) => void;
   onRateBooking: (bookingId: string, rating: number, reviewNote?: string) => boolean;
@@ -42,6 +49,9 @@ export function SessionRoomView({
   onBack,
   onSendMessage,
   onSaveNotes,
+  onSaveScratchpad,
+  onAddChecklistItem,
+  onToggleChecklistItem,
   onCancelBooking,
   onCompleteBooking,
   onRateBooking,
@@ -49,16 +59,24 @@ export function SessionRoomView({
   const [liveNow, setLiveNow] = useState<number>(() => Date.now());
   const booking = state.bookings.find((b) => b.id === bookingId);
 
+  const [workspaceTab, setWorkspaceTab] = useState<'notes' | 'code' | 'checklist'>(
+    'notes'
+  );
   const [draftMsg, setDraftMsg] = useState('');
   const [draftNotes, setDraftNotes] = useState(
     () => state.sessionNotes[bookingId] ?? ''
   );
+  const [draftCode, setDraftCode] = useState(
+    () => state.sessionScratchpads[bookingId] ?? ''
+  );
+  const [newTaskLabel, setNewTaskLabel] = useState('');
   const [draftRating, setDraftRating] = useState(0);
   const [draftReview, setDraftReview] = useState('');
 
   useEffect(() => {
     setDraftNotes(state.sessionNotes[bookingId] ?? '');
-  }, [bookingId, state.sessionNotes]);
+    setDraftCode(state.sessionScratchpads[bookingId] ?? '');
+  }, [bookingId, state.sessionNotes, state.sessionScratchpads]);
 
   useEffect(() => {
     const t = window.setInterval(() => setLiveNow(Date.now()), 1000);
@@ -92,14 +110,25 @@ export function SessionRoomView({
     .filter((m) => m.bookingId === booking.id)
     .sort((a, b) => a.timestamp - b.timestamp);
 
+  const checklist = state.sessionChecklists[booking.id] ?? [];
   const msToStart = booking.startTime - liveNow;
   const hasStarted = liveNow >= booking.startTime;
+  const totalDurationMs = Math.max(1, booking.endTime - booking.startTime);
+  const elapsedPct = hasStarted
+    ? Math.min(100, Math.round(((liveNow - booking.startTime) / totalDurationMs) * 100))
+    : 0;
   const refundInfo = previewCancellationRefund(booking, liveNow);
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
     const ok = onSendMessage(booking.id, draftMsg);
     if (ok) setDraftMsg('');
+  };
+
+  const handleAddTask = (e: React.FormEvent) => {
+    e.preventDefault();
+    const ok = onAddChecklistItem(booking.id, newTaskLabel);
+    if (ok) setNewTaskLabel('');
   };
 
   return (
@@ -144,67 +173,94 @@ export function SessionRoomView({
         {/* Live Timer & Quick Actions Strip */}
         <div
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 14,
-            flexWrap: 'wrap',
             padding: '14px 16px',
             borderRadius: 'var(--radius-md)',
             background: 'var(--surface-alt)',
             border: '1px solid var(--border)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Clock
-              size={20}
-              color={hasStarted ? 'var(--success)' : 'var(--primary)'}
-            />
-            <div>
-              <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                {booking.status === 'Completed'
-                  ? 'SESSION COMPLETED'
-                  : booking.status === 'Cancelled'
-                  ? 'SESSION CANCELLED'
-                  : hasStarted
-                  ? 'LIVE / STARTED'
-                  : 'COUNTDOWN TO START'}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 14,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Clock
+                size={20}
+                color={hasStarted ? 'var(--success)' : 'var(--primary)'}
+              />
+              <div>
+                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                  {booking.status === 'Completed'
+                    ? 'SESSION COMPLETED'
+                    : booking.status === 'Cancelled'
+                    ? 'SESSION CANCELLED'
+                    : hasStarted
+                    ? 'LIVE / IN PROGRESS'
+                    : 'COUNTDOWN TO START'}
+                </div>
+                <div className="tabular" style={{ fontWeight: 800, fontSize: '1.1rem' }}>
+                  {booking.status === 'Booked'
+                    ? hasStarted
+                      ? `Started ${formatLiveCountdown(msToStart)} ago (${elapsedPct}%)`
+                      : `Starts in ${formatLiveCountdown(msToStart)}`
+                    : booking.status}
+                </div>
               </div>
-              <div className="tabular" style={{ fontWeight: 800, fontSize: '1.1rem' }}>
-                {booking.status === 'Booked'
-                  ? hasStarted
-                    ? `Started ${formatLiveCountdown(msToStart)} ago`
-                    : `Starts in ${formatLiveCountdown(msToStart)}`
-                  : booking.status}
-              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {booking.status === 'Booked' && isMentor && (
+                <button
+                  type="button"
+                  className={`btn btn-sm ${
+                    hasStarted ? 'btn-success' : 'btn-secondary'
+                  }`}
+                  onClick={() => onCompleteBooking(booking.id)}
+                >
+                  <CheckCircle2 size={15} />
+                  Mark Session Completed
+                </button>
+              )}
+
+              {booking.status === 'Booked' && isLearner && (
+                <button
+                  type="button"
+                  className="btn btn-danger-outline btn-sm"
+                  onClick={() => onCancelBooking(booking.id)}
+                >
+                  Cancel ({refundInfo.isFullRefund ? '100%' : '50%'} refund:{' '}
+                  {refundInfo.refundAmount} cr)
+                </button>
+              )}
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {booking.status === 'Booked' && isMentor && (
-              <button
-                type="button"
-                className={`btn btn-sm ${
-                  hasStarted ? 'btn-success' : 'btn-secondary'
-                }`}
-                onClick={() => onCompleteBooking(booking.id)}
-              >
-                <CheckCircle2 size={15} />
-                Mark Session Completed
-              </button>
-            )}
-
-            {booking.status === 'Booked' && isLearner && (
-              <button
-                type="button"
-                className="btn btn-danger-outline btn-sm"
-                onClick={() => onCancelBooking(booking.id)}
-              >
-                Cancel ({refundInfo.isFullRefund ? '100%' : '50%'} refund:{' '}
-                {refundInfo.refundAmount} cr)
-              </button>
-            )}
-          </div>
+          {booking.status === 'Booked' && hasStarted && (
+            <div
+              style={{
+                marginTop: 10,
+                height: 6,
+                borderRadius: 999,
+                background: 'var(--surface)',
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  width: `${elapsedPct}%`,
+                  height: '100%',
+                  background:
+                    'linear-gradient(90deg, var(--primary), var(--secondary-accent))',
+                  transition: 'width 0.5s ease',
+                }}
+              />
+            </div>
+          )}
         </div>
 
         {booking.status === 'Completed' && isLearner && (
@@ -265,51 +321,179 @@ export function SessionRoomView({
         )}
       </div>
 
-      {/* Chat & Shared Notes Grid */}
+      {/* Collaborative Workspace + Chat */}
       <div className="mentor-grid">
-        {/* Shared Agenda & Notes */}
         <div className="card">
-          <div className="section-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <NotebookPen size={18} color="var(--primary)" />
-              <h3 className="section-title" style={{ fontSize: '1.04rem' }}>
-                Shared Session Agenda &amp; Notes
-              </h3>
+          <div className="section-header" style={{ marginBottom: 12 }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={`btn btn-sm ${
+                  workspaceTab === 'notes' ? 'btn-primary' : 'btn-secondary'
+                }`}
+                onClick={() => setWorkspaceTab('notes')}
+              >
+                <NotebookPen size={14} />
+                Agenda &amp; Notes
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${
+                  workspaceTab === 'code' ? 'btn-primary' : 'btn-secondary'
+                }`}
+                onClick={() => setWorkspaceTab('code')}
+              >
+                <Code2 size={14} />
+                Scratchpad
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${
+                  workspaceTab === 'checklist' ? 'btn-primary' : 'btn-secondary'
+                }`}
+                onClick={() => setWorkspaceTab('checklist')}
+              >
+                <ListChecks size={14} />
+                Checklist ({checklist.filter((c) => c.done).length}/
+                {checklist.length})
+              </button>
             </div>
           </div>
 
-          <textarea
-            rows={9}
-            className="textarea"
-            placeholder="Write session goals, links, or takeaway notes..."
-            value={draftNotes}
-            disabled={!isParticipant}
-            onChange={(e) => setDraftNotes(e.target.value)}
-          />
-
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginTop: 10,
-            }}
-          >
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-              {isParticipant
-                ? 'Saved locally and shared between mentor & learner'
-                : 'Switch to mentor or learner to edit notes'}
-            </span>
-            {isParticipant && (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => onSaveNotes(booking.id, draftNotes)}
+          {workspaceTab === 'notes' && (
+            <div>
+              <textarea
+                rows={9}
+                className="textarea"
+                placeholder="Write session goals, links, or takeaway notes..."
+                value={draftNotes}
+                disabled={!isParticipant}
+                onChange={(e) => setDraftNotes(e.target.value)}
+              />
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginTop: 10,
+                }}
               >
-                Save Notes
-              </button>
-            )}
-          </div>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  {isParticipant
+                    ? 'Shared between mentor & learner'
+                    : 'Switch to mentor or learner to edit'}
+                </span>
+                {isParticipant && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => onSaveNotes(booking.id, draftNotes)}
+                  >
+                    Save Notes
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {workspaceTab === 'code' && (
+            <div>
+              <textarea
+                rows={9}
+                className="code-editor"
+                placeholder="// Paste code snippets, math formulas, tabs, or exercises..."
+                value={draftCode}
+                disabled={!isParticipant}
+                onChange={(e) => setDraftCode(e.target.value)}
+              />
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginTop: 10,
+                }}
+              >
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  Monospace snippet &amp; exercise pad
+                </span>
+                {isParticipant && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => onSaveScratchpad(booking.id, draftCode)}
+                  >
+                    Sync Scratchpad
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {workspaceTab === 'checklist' && (
+            <div>
+              <div className="slot-pills" style={{ marginTop: 0, marginBottom: 12 }}>
+                {checklist.length === 0 ? (
+                  <div
+                    style={{
+                      padding: 18,
+                      textAlign: 'center',
+                      color: 'var(--text-muted)',
+                      fontSize: '0.84rem',
+                      background: 'var(--surface-alt)',
+                      borderRadius: 'var(--radius-sm)',
+                    }}
+                  >
+                    No checklist items yet. Add prep steps below.
+                  </div>
+                ) : (
+                  checklist.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className="slot-pill-item"
+                      disabled={!isParticipant}
+                      onClick={() => onToggleChecklistItem(booking.id, item.id)}
+                      style={{
+                        cursor: isParticipant ? 'pointer' : 'default',
+                        textAlign: 'left',
+                        width: '100%',
+                        justifyContent: 'flex-start',
+                      }}
+                    >
+                      <CheckSquare
+                        size={16}
+                        color={item.done ? 'var(--success)' : 'var(--text-muted)'}
+                      />
+                      <span
+                        style={{
+                          textDecoration: item.done ? 'line-through' : 'none',
+                          color: item.done ? 'var(--text-muted)' : 'var(--text)',
+                        }}
+                      >
+                        {item.label}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+
+              {isParticipant && (
+                <form onSubmit={handleAddTask} style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder="Add a prep or milestone task..."
+                    value={newTaskLabel}
+                    onChange={(e) => setNewTaskLabel(e.target.value)}
+                  />
+                  <button type="submit" className="btn btn-secondary btn-sm">
+                    <Plus size={15} /> Add
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Peer Chat Thread */}

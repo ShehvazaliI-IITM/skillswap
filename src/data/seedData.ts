@@ -1139,6 +1139,25 @@ export function createSeedState(baseNow: number = Date.now()): AppState {
     },
   ];
 
+  const sessionScratchpads: Record<string, string> = {
+    'SS-1001':
+      '// Guitar Tab — Travis Picking Warmup\ne|---0-------0-----|\nB|-----1-------1---|\nG|-------0-------0-|\nD|---2-------2-----|\nA|-3-------3-------|\nE|-----------------|\n',
+    'SS-1007':
+      'STAR Framework Check:\n- Situation (15s)\n- Task (15s)\n- Action (60s — highlight your technical ownership)\n- Result (30s — quantify impact)',
+  };
+
+  const sessionChecklists = {
+    'SS-1001': [
+      { id: 'chk-1', label: 'Tune guitar to standard EADGBE', done: true },
+      { id: 'chk-2', label: 'Set metronome to 70 BPM', done: false },
+      { id: 'chk-3', label: 'Warm up C -> Am -> G chord transitions', done: false },
+    ],
+    'SS-1002': [
+      { id: 'chk-4', label: 'Prepare 2 STAR leadership stories', done: true },
+      { id: 'chk-5', label: 'Test mic & screen share', done: false },
+    ],
+  };
+
   return {
     members,
     offers,
@@ -1146,6 +1165,8 @@ export function createSeedState(baseNow: number = Date.now()): AppState {
     ledger,
     sessionMessages,
     sessionNotes,
+    sessionScratchpads,
+    sessionChecklists,
     notifications,
     skillRequests,
     bookmarks: {

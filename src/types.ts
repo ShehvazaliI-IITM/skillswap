@@ -1,3 +1,15 @@
+export type ThemeId =
+  | 'obsidian-emerald'
+  | 'midnight-sapphire'
+  | 'royal-amethyst'
+  | 'porcelain-light';
+
+export interface SessionChecklistItem {
+  id: string;
+  label: string;
+  done: boolean;
+}
+
 export type Category =
   | 'Programming'
   | 'Languages'
@@ -119,6 +131,8 @@ export interface AppState {
   ledger: LedgerEntry[];
   sessionMessages: SessionMessage[];
   sessionNotes: Record<string, string>;
+  sessionScratchpads: Record<string, string>;
+  sessionChecklists: Record<string, SessionChecklistItem[]>;
   notifications: AppNotification[];
   skillRequests: SkillRequest[];
   bookmarks: Record<string, string[]>;

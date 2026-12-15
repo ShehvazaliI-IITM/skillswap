@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Sparkles } from 'lucide-react';
 import { APP_CONFIG } from '../config';
 
 interface IntroSplashProps {
@@ -12,7 +11,7 @@ export function IntroSplash({ onComplete }: IntroSplashProps) {
   useEffect(() => {
     const fadeTimer = window.setTimeout(() => {
       setExiting(true);
-    }, 2400);
+    }, 2350);
 
     const doneTimer = window.setTimeout(() => {
       onComplete();
@@ -37,22 +36,20 @@ export function IntroSplash({ onComplete }: IntroSplashProps) {
     >
       <div className="intro-aurora" aria-hidden="true" />
       <div className="intro-grid-bg" aria-hidden="true" />
+      <div className="intro-beam" aria-hidden="true" />
 
       <div className="intro-center">
         <div className="intro-monogram-wrap">
-          <div className="intro-ring" aria-hidden="true" />
           <div className="intro-monogram">SS</div>
         </div>
 
         <div className="intro-kicker">
-          <Sparkles size={14} />
-          <span>PEER SKILL EXCHANGE &amp; TIME-CREDIT PLATFORM</span>
+          PEER SKILL EXCHANGE &amp; TIME-CREDIT PLATFORM
         </div>
 
         <h1 className="intro-headline">
-          Welcome to{' '}
-          <span className="intro-name-glow">Shehvaz&apos;s</span>{' '}
-          <span className="intro-brand-accent">SkillSwap</span>
+          Welcome to <span className="intro-name-glow">Shehvaz&apos;s</span>{' '}
+          SkillSwap
         </h1>
 
         <p className="intro-subline">
@@ -65,11 +62,7 @@ export function IntroSplash({ onComplete }: IntroSplashProps) {
         </div>
       </div>
 
-      <button
-        type="button"
-        className="intro-skip-btn"
-        onClick={handleSkip}
-      >
+      <button type="button" className="intro-skip-btn" onClick={handleSkip}>
         Skip Intro →
       </button>
     </div>

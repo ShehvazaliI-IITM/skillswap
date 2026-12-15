@@ -1,8 +1,14 @@
 import { APP_CONFIG } from '../config';
 import { createSeedState } from '../data/seedData';
-import type { AppState } from '../types';
+import type { AppState, ThemeId } from '../types';
 
 const SOUND_KEY = 'skillswap_sound_enabled_v1';
+const VALID_THEMES: ThemeId[] = [
+  'obsidian-emerald',
+  'midnight-sapphire',
+  'royal-amethyst',
+  'porcelain-light',
+];
 
 export function loadAppState(): AppState {
   try {
@@ -35,6 +41,14 @@ export function loadAppState(): AppState {
         parsed.sessionNotes && typeof parsed.sessionNotes === 'object'
           ? parsed.sessionNotes
           : fallback.sessionNotes,
+      sessionScratchpads:
+        parsed.sessionScratchpads && typeof parsed.sessionScratchpads === 'object'
+          ? parsed.sessionScratchpads
+          : fallback.sessionScratchpads,
+      sessionChecklists:
+        parsed.sessionChecklists && typeof parsed.sessionChecklists === 'object'
+          ? parsed.sessionChecklists
+          : fallback.sessionChecklists,
       notifications: Array.isArray(parsed.notifications)
         ? parsed.notifications
         : fallback.notifications,
@@ -71,17 +85,21 @@ export function resetAppState(): AppState {
   return fresh;
 }
 
-export function loadTheme(): 'light' | 'dark' {
+export function loadThemeId(): ThemeId {
   try {
     const saved = window.localStorage.getItem(APP_CONFIG.themeStorageKey);
-    if (saved === 'dark' || saved === 'light') return saved;
+    if (saved && (VALID_THEMES as string[]).includes(saved)) {
+      return saved as ThemeId;
+    }
+    if (saved === 'light') return 'porcelain-light';
+    if (saved === 'dark') return 'obsidian-emerald';
   } catch {
     // ignore
   }
-  return 'dark';
+  return 'obsidian-emerald';
 }
 
-export function saveTheme(theme: 'light' | 'dark'): void {
+export function saveThemeId(theme: ThemeId): void {
   try {
     window.localStorage.setItem(APP_CONFIG.themeStorageKey, theme);
   } catch {

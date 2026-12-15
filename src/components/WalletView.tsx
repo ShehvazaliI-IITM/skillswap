@@ -1,4 +1,12 @@
-import { CheckCircle2, Coins, Download, ShieldCheck, Wallet } from 'lucide-react';
+import {
+  CheckCircle2,
+  Coins,
+  Download,
+  Printer,
+  ShieldCheck,
+  TrendingUp,
+  Wallet,
+} from 'lucide-react';
 import { APP_CONFIG } from '../config';
 import {
   getMemberBalance,
@@ -7,6 +15,7 @@ import {
 } from '../engine/skillswapEngine';
 import type { AppState } from '../types';
 import { formatDateTime } from '../utils/formatters';
+import { WalletTrajectoryChart } from './AnalyticsCharts';
 
 interface WalletViewProps {
   state: AppState;
@@ -76,7 +85,6 @@ export function WalletView({ state }: WalletViewProps) {
   return (
     <section aria-label="Credit Wallet" className="page-transition">
       <div className="wallet-top-grid">
-        {/* Virtual Time-Credit Card */}
         <div className="credit-card-visual">
           <div
             style={{
@@ -89,7 +97,7 @@ export function WalletView({ state }: WalletViewProps) {
           >
             <span
               style={{
-                fontSize: '0.78rem',
+                fontSize: '0.76rem',
                 fontWeight: 700,
                 letterSpacing: '0.12em',
                 opacity: 0.9,
@@ -113,7 +121,8 @@ export function WalletView({ state }: WalletViewProps) {
                 lineHeight: 1.1,
               }}
             >
-              {balance} <span style={{ fontSize: '1rem', fontWeight: 600 }}>credits</span>
+              {balance}{' '}
+              <span style={{ fontSize: '1rem', fontWeight: 600 }}>credits</span>
             </div>
           </div>
 
@@ -178,6 +187,25 @@ export function WalletView({ state }: WalletViewProps) {
         </div>
       </div>
 
+      {/* Credit Balance Trajectory SVG Chart */}
+      <div className="card" style={{ marginBottom: 18 }}>
+        <div className="section-header" style={{ marginBottom: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <TrendingUp size={17} color="var(--primary)" />
+            <h2 className="section-title" style={{ fontSize: '1.04rem' }}>
+              Credit Balance Trajectory
+            </h2>
+          </div>
+          <span className="badge badge-neutral">
+            {ledgerRows.length} ledger event{ledgerRows.length === 1 ? '' : 's'}
+          </span>
+        </div>
+        <WalletTrajectoryChart
+          startingCredits={startingCredits}
+          ledgerNewestFirst={ledgerRows}
+        />
+      </div>
+
       <div className="reconcile-banner">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <ShieldCheck size={18} color="var(--success)" />
@@ -202,16 +230,26 @@ export function WalletView({ state }: WalletViewProps) {
               entr{ledgerRows.length === 1 ? 'y' : 'ies'})
             </p>
           </div>
-          {ledgerRows.length > 0 && (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              onClick={handleExportCsv}
+              onClick={() => window.print()}
             >
-              <Download size={15} />
-              Export CSV
+              <Printer size={15} />
+              Print Statement
             </button>
-          )}
+            {ledgerRows.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleExportCsv}
+              >
+                <Download size={15} />
+                Export CSV
+              </button>
+            )}
+          </div>
         </div>
 
         {ledgerRows.length === 0 ? (

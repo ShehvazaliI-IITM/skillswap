@@ -859,6 +859,98 @@ export function updateSessionNotes(
   };
 }
 
+export function updateSessionScratchpad(
+  state: AppState,
+  input: { bookingId: string; memberId: string; code: string }
+): ActionResult {
+  const booking = state.bookings.find((b) => b.id === input.bookingId);
+  if (!booking) {
+    return { ok: false, error: 'Session booking not found.' };
+  }
+  if (
+    input.memberId !== booking.learnerId &&
+    input.memberId !== booking.mentorId
+  ) {
+    return {
+      ok: false,
+      error: 'Only session participants can edit the scratchpad.',
+    };
+  }
+  return {
+    ok: true,
+    state: {
+      ...state,
+      sessionScratchpads: {
+        ...state.sessionScratchpads,
+        [booking.id]: input.code,
+      },
+    },
+    message: 'Scratchpad synced.',
+  };
+}
+
+export function addSessionChecklistItem(
+  state: AppState,
+  input: { bookingId: string; memberId: string; label: string }
+): ActionResult {
+  const booking = state.bookings.find((b) => b.id === input.bookingId);
+  if (!booking) return { ok: false, error: 'Session booking not found.' };
+  if (
+    input.memberId !== booking.learnerId &&
+    input.memberId !== booking.mentorId
+  ) {
+    return { ok: false, error: 'Only session participants can edit checklist.' };
+  }
+  const clean = input.label.trim();
+  if (!clean) return { ok: false, error: 'Checklist item cannot be empty.' };
+
+  const existing = state.sessionChecklists[booking.id] ?? [];
+  const nextItem = {
+    id: `chk-${Date.now()}-${existing.length + 1}`,
+    label: clean,
+    done: false,
+  };
+  return {
+    ok: true,
+    state: {
+      ...state,
+      sessionChecklists: {
+        ...state.sessionChecklists,
+        [booking.id]: [...existing, nextItem],
+      },
+    },
+    message: 'Checklist item added.',
+  };
+}
+
+export function toggleSessionChecklistItem(
+  state: AppState,
+  input: { bookingId: string; memberId: string; itemId: string }
+): ActionResult {
+  const booking = state.bookings.find((b) => b.id === input.bookingId);
+  if (!booking) return { ok: false, error: 'Session booking not found.' };
+  if (
+    input.memberId !== booking.learnerId &&
+    input.memberId !== booking.mentorId
+  ) {
+    return { ok: false, error: 'Only session participants can update checklist.' };
+  }
+  const existing = state.sessionChecklists[booking.id] ?? [];
+  return {
+    ok: true,
+    state: {
+      ...state,
+      sessionChecklists: {
+        ...state.sessionChecklists,
+        [booking.id]: existing.map((item) =>
+          item.id === input.itemId ? { ...item, done: !item.done } : item
+        ),
+      },
+    },
+    message: 'Checklist updated.',
+  };
+}
+
 export function createSkillRequest(
   state: AppState,
   input: {

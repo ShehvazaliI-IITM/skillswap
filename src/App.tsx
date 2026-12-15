@@ -6,24 +6,25 @@ import {
   Bell,
   BookOpen,
   CalendarCheck2,
+  Check,
   CheckCircle2,
   Coins,
+  Command,
   Home,
   Lightbulb,
-  Moon,
+  Palette,
   Presentation,
   RotateCcw,
   ShieldCheck,
   Sparkles,
   Store,
-  Sun,
   UserPlus,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
 import { BookingModal } from './components/BookingModal';
-import { ConfettiBurst } from './components/ConfettiBurst';
+import { CommandPalette } from './components/CommandPalette';
 import { IntroSplash } from './components/IntroSplash';
 import { LandingView, type PageRoute } from './components/LandingView';
 import { LeaderboardView } from './components/LeaderboardView';
@@ -38,6 +39,7 @@ import { SystemAuditModal } from './components/SystemAuditModal';
 import { WalletView } from './components/WalletView';
 import { APP_CONFIG } from './config';
 import {
+  addSessionChecklistItem,
   bookSession,
   cancelBooking,
   completeBooking,
@@ -52,7 +54,9 @@ import {
   rateBooking,
   sendSessionMessage,
   toggleBookmark,
+  toggleSessionChecklistItem,
   updateSessionNotes,
+  updateSessionScratchpad,
 } from './engine/skillswapEngine';
 import type {
   AppState,
@@ -60,23 +64,35 @@ import type {
   SessionDuration,
   SkillLevel,
   SkillOffer,
+  ThemeId,
 } from './types';
 import { formatRelativeTime } from './utils/formatters';
 import { playChime } from './utils/sound';
 import {
   loadAppState,
   loadSoundEnabled,
-  loadTheme,
+  loadThemeId,
   resetAppState,
   saveAppState,
   saveSoundEnabled,
-  saveTheme,
+  saveThemeId,
 } from './utils/storage';
 
 interface BannerFeedback {
   kind: 'success' | 'error' | 'info';
   text: string;
 }
+
+const THEME_OPTIONS: {
+  id: ThemeId;
+  name: string;
+  colors: [string, string];
+}[] = [
+  { id: 'obsidian-emerald', name: 'Obsidian Emerald', colors: ['#080b10', '#10b981'] },
+  { id: 'midnight-sapphire', name: 'Midnight Sapphire', colors: ['#050914', '#3b82f6'] },
+  { id: 'royal-amethyst', name: 'Royal Amethyst', colors: ['#0a0712', '#8b5cf6'] },
+  { id: 'porcelain-light', name: 'Porcelain Editorial', colors: ['#f5f7fb', '#0f766e'] },
+];
 
 const STATIC_ROUTES = [
   'home',
@@ -114,7 +130,7 @@ const PAGE_META: Record<
   },
   wallet: {
     title: 'Credit Wallet & Ledger',
-    subtitle: 'Your time-credit card, live balance equation, and auditable history',
+    subtitle: 'Your time-credit card, balance trajectory, and auditable history',
   },
   sessions: {
     title: 'My Learning Sessions',
@@ -133,7 +149,7 @@ const PAGE_META: Record<
 export function App() {
   const [state, setState] = useState<AppState>(() => loadAppState());
   const [route, setRoute] = useState<PageRoute>(() => parseHashRoute());
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => loadTheme());
+  const [themeId, setThemeId] = useState<ThemeId>(() => loadThemeId());
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() =>
     loadSoundEnabled()
   );
@@ -143,7 +159,8 @@ export function App() {
   const [showNewMember, setShowNewMember] = useState(false);
   const [showAudit, setShowAudit] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
-  const [confettiKey, setConfettiKey] = useState(0);
+  const [showThemes, setShowThemes] = useState(false);
+  const [showCmd, setShowCmd] = useState(false);
   const [banner, setBanner] = useState<BannerFeedback | null>(null);
   const [showIntro, setShowIntro] = useState<boolean>(() => {
     try {
@@ -158,9 +175,9 @@ export function App() {
   }, [state]);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    saveTheme(theme);
-  }, [theme]);
+    document.documentElement.setAttribute('data-theme', themeId);
+    saveThemeId(themeId);
+  }, [themeId]);
 
   useEffect(() => {
     saveSoundEnabled(soundEnabled);
@@ -170,10 +187,22 @@ export function App() {
     const onHashChange = () => {
       setRoute(parseHashRoute());
       setShowNotifs(false);
+      setShowThemes(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowCmd((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   useEffect(() => {
@@ -191,6 +220,7 @@ export function App() {
       setRoute(nextRoute);
     }
     setShowNotifs(false);
+    setShowThemes(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -242,6 +272,7 @@ export function App() {
     setSelectedOfferId(null);
     setInspectOfferId(null);
     setShowNotifs(false);
+    setShowThemes(false);
     setNow(Date.now());
     if (nextMember) {
       setBanner({
@@ -257,6 +288,7 @@ export function App() {
     setSelectedOfferId(null);
     setInspectOfferId(null);
     setShowNotifs(false);
+    setShowThemes(false);
     setNow(Date.now());
     setBanner({
       kind: 'info',
@@ -277,7 +309,6 @@ export function App() {
     }
     setState(res.state);
     playChime('success', soundEnabled);
-    setConfettiKey((k) => k + 1);
     setBanner({ kind: 'success', text: res.message });
     return { ok: true as const };
   };
@@ -332,7 +363,6 @@ export function App() {
     }
     setState(res.state);
     playChime('success', soundEnabled);
-    setConfettiKey((k) => k + 1);
     setBanner({ kind: 'success', text: res.message });
     return { ok: true as const, booking: res.booking, message: res.message };
   };
@@ -379,7 +409,6 @@ export function App() {
     }
     setState(res.state);
     playChime('success', soundEnabled);
-    if (rating === 5) setConfettiKey((k) => k + 1);
     setBanner({ kind: 'success', text: res.message });
     return true;
   };
@@ -399,7 +428,6 @@ export function App() {
     }
     setState(res.state);
     playChime('success', soundEnabled);
-    setConfettiKey((k) => k + 1);
     setBanner({ kind: 'success', text: res.message });
   };
 
@@ -465,6 +493,43 @@ export function App() {
     setBanner({ kind: 'success', text: res.message });
   };
 
+  const handleSaveScratchpad = (bookingId: string, code: string) => {
+    const res = updateSessionScratchpad(state, {
+      bookingId,
+      memberId: state.activeMemberId,
+      code,
+    });
+    if (!res.ok) {
+      setBanner({ kind: 'error', text: res.error });
+      return;
+    }
+    setState(res.state);
+    setBanner({ kind: 'success', text: res.message });
+  };
+
+  const handleAddChecklistItem = (bookingId: string, label: string): boolean => {
+    const res = addSessionChecklistItem(state, {
+      bookingId,
+      memberId: state.activeMemberId,
+      label,
+    });
+    if (!res.ok) {
+      setBanner({ kind: 'error', text: res.error });
+      return false;
+    }
+    setState(res.state);
+    return true;
+  };
+
+  const handleToggleChecklistItem = (bookingId: string, itemId: string) => {
+    const res = toggleSessionChecklistItem(state, {
+      bookingId,
+      memberId: state.activeMemberId,
+      itemId,
+    });
+    if (res.ok) setState(res.state);
+  };
+
   const handleCreateRequest = (input: {
     title: string;
     details: string;
@@ -509,7 +574,6 @@ export function App() {
     }
     setState(res.state);
     playChime('success', soundEnabled);
-    setConfettiKey((k) => k + 1);
     setBanner({ kind: 'success', text: res.message });
     return true;
   };
@@ -524,7 +588,6 @@ export function App() {
   return (
     <div>
       {showIntro && <IntroSplash onComplete={handleIntroComplete} />}
-      <ConfettiBurst triggerKey={confettiKey} />
 
       <header className="topbar">
         <div className="container topbar-inner">
@@ -617,6 +680,17 @@ export function App() {
           </nav>
 
           <div className="topbar-controls">
+            <button
+              type="button"
+              className="cmd-trigger"
+              onClick={() => setShowCmd(true)}
+              title="Open Command Palette (Cmd+K / Ctrl+K)"
+            >
+              <Command size={13} />
+              <span>Quick Jump</span>
+              <span className="kbd">⌘K</span>
+            </button>
+
             <div className="member-switcher">
               <span
                 className="member-avatar"
@@ -658,7 +732,10 @@ export function App() {
               <button
                 type="button"
                 className="icon-btn"
-                onClick={() => setShowNotifs((prev) => !prev)}
+                onClick={() => {
+                  setShowNotifs((prev) => !prev);
+                  setShowThemes(false);
+                }}
                 aria-label="Notifications"
                 title="Activity Notifications"
               >
@@ -758,6 +835,65 @@ export function App() {
               {balance} cr
             </button>
 
+            <div className="popover-wrap">
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => {
+                  setShowThemes((prev) => !prev);
+                  setShowNotifs(false);
+                }}
+                aria-label="Choose color theme"
+                title="Color Theme Studio"
+              >
+                <Palette size={15} />
+              </button>
+
+              {showThemes && (
+                <div className="theme-popover" role="region" aria-label="Theme Studio">
+                  <div
+                    style={{
+                      fontSize: '0.76rem',
+                      fontWeight: 700,
+                      color: 'var(--text-muted)',
+                      marginBottom: 6,
+                      padding: '0 4px',
+                    }}
+                  >
+                    COLOR THEME STUDIO
+                  </div>
+                  {THEME_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`theme-option-btn ${
+                        themeId === opt.id ? 'active' : ''
+                      }`}
+                      onClick={() => {
+                        setThemeId(opt.id);
+                        setShowThemes(false);
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        <span className="theme-swatch-pair">
+                          <span
+                            className="theme-swatch"
+                            style={{ backgroundColor: opt.colors[0] }}
+                          />
+                          <span
+                            className="theme-swatch"
+                            style={{ backgroundColor: opt.colors[1] }}
+                          />
+                        </span>
+                        <span>{opt.name}</span>
+                      </span>
+                      {themeId === opt.id && <Check size={14} />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               className="icon-btn"
@@ -796,18 +932,6 @@ export function App() {
               title={soundEnabled ? 'Sound On' : 'Sound Muted'}
             >
               {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
-            </button>
-
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() =>
-                setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))
-              }
-              aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-              title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-            >
-              {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
             </button>
           </div>
         </div>
@@ -940,6 +1064,9 @@ export function App() {
               onBack={() => navigate('sessions')}
               onSendMessage={handleSendSessionMessage}
               onSaveNotes={handleSaveSessionNotes}
+              onSaveScratchpad={handleSaveScratchpad}
+              onAddChecklistItem={handleAddChecklistItem}
+              onToggleChecklistItem={handleToggleChecklistItem}
               onCancelBooking={handleCancelBooking}
               onCompleteBooking={handleCompleteBooking}
               onRateBooking={handleRateBooking}
@@ -953,7 +1080,22 @@ export function App() {
             <strong>{APP_CONFIG.studentName}</strong> · Roll No:{' '}
             <strong>{APP_CONFIG.rollNumber}</strong>
           </span>
-          <span style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span
+            style={{
+              display: 'flex',
+              gap: 12,
+              alignItems: 'center',
+              flexWrap: 'wrap',
+            }}
+          >
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setShowCmd(true)}
+            >
+              <Command size={13} />
+              Quick Jump (⌘K)
+            </button>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
@@ -1054,6 +1196,19 @@ export function App() {
 
       {showAudit && (
         <SystemAuditModal state={state} onClose={() => setShowAudit(false)} />
+      )}
+
+      {showCmd && (
+        <CommandPalette
+          state={state}
+          currentTheme={themeId}
+          onNavigate={navigate}
+          onSwitchMember={handleSwitchMember}
+          onInspectOffer={(offer) => setInspectOfferId(offer.id)}
+          onChangeTheme={setThemeId}
+          onOpenAudit={() => setShowAudit(true)}
+          onClose={() => setShowCmd(false)}
+        />
       )}
     </div>
   );

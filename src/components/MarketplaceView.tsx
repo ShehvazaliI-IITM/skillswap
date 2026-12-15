@@ -229,6 +229,29 @@ export function MarketplaceView({
           </button>
         </div>
 
+        <div className="cat-pills" role="group" aria-label="Quick category filter">
+          <button
+            type="button"
+            className={`cat-pill ${categoryFilter === 'All' ? 'active' : ''}`}
+            onClick={() => setCategoryFilter('All')}
+          >
+            All ({state.offers.length})
+          </button>
+          {CATEGORIES.map((cat) => {
+            const count = state.offers.filter((o) => o.category === cat).length;
+            return (
+              <button
+                key={cat}
+                type="button"
+                className={`cat-pill ${categoryFilter === cat ? 'active' : ''}`}
+                onClick={() => setCategoryFilter(cat)}
+              >
+                {cat} ({count})
+              </button>
+            );
+          })}
+        </div>
+
         <div className="filters-bar">
           <div className="field">
             <label htmlFor="market-search">Search skill or mentor</label>
